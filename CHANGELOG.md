@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Releases send the Vita package to VitaDB, and the VitaDB workflow sends a published release's package again.
+
 ## [0.4.1] - 2026-11-03
 
 Fixes the Linux builds of 0.4.0, which did not link; nothing else changed in them. The 0.4.0 tag has no release.

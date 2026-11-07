@@ -1,0 +1,38 @@
+# Sends an already published release's Vita package to VitaDB, with no rebuild.
+# Run it by hand from the Actions tab (or `gh workflow run vitadb.yml -f tag=v0.4.1`)
+# when the VitaDB step of a release run failed. With no tag it uses the latest release.
+name: VitaDB
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.4.1); empty for the latest release'
+        required: false
+        default: ''
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish to VitaDB
+        env:
+          VITADB_SECRET: ${{ secrets.VITA_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$VITADB_SECRET" ]; then
+            echo "VITA_SECRET is not set"
+            exit 1
+          fi
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/ignition-vita-$TAG.vpk"
+          # Fail early if the release has no package, rather than letting VitaDB report it.
+          curl --fail --silent --show-error --head --location "$URL" > /dev/null
+          echo "Publishing $URL"
+          curl --fail-with-body --show-error -X POST \
+            -F "secret=$VITADB_SECRET" \
+            -F "vpk_url=$URL" \
+            https://www.rinnegatamante.eu/vitadb/publish_nightly.php

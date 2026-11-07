@@ -5,6 +5,11 @@ name: Release
 # its notes. The tag must match the VERSION file, and the changelog must
 # have the section; otherwise nothing is built.
 #
+# The Vita package is also sent to VitaDB, which copies it from the release
+# just published (needs the VITA_SECRET secret from the app's VitaDB page;
+# without it that step does nothing). To send a published release's package
+# again, without a rebuild, run the vitadb workflow.
+#
 # Run by hand (workflow_dispatch) on a tag to rebuild its release.
 
 on:
@@ -94,3 +99,29 @@ jobs:
             artifacts/android-build/*.apk
             artifacts/ios-build/*.ipa
             artifacts/vita-build/*.vpk
+
+      # VitaDB's server sometimes cannot reach GitHub ("Could not resolve
+      # host"): try again a few times. A failure here leaves the release
+      # published and the run green; re-send with the vitadb workflow.
+      - name: Publish to VitaDB
+        continue-on-error: true
+        env:
+          VITADB_SECRET: ${{ secrets.VITA_SECRET }}
+          TAG: ${{ needs.version.outputs.version }}
+        run: |
+          if [ -z "$VITADB_SECRET" ]; then
+            echo "VITA_SECRET is not set: skipping VitaDB"
+            exit 0
+          fi
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/ignition-vita-$TAG.vpk"
+          for try in 1 2 3; do
+            if curl --fail-with-body --show-error -X POST \
+                -F "secret=$VITADB_SECRET" \
+                -F "vpk_url=$URL" \
+                https://www.rinnegatamante.eu/vitadb/publish_nightly.php; then
+              exit 0
+            fi
+            echo "VitaDB attempt $try failed; waiting before the next"
+            sleep 60
+          done
+          exit 1
