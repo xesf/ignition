@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-11-07
+
+The release workflow sends the Vita package to VitaDB.
+
 ### Added
 - Releases send the Vita package to VitaDB, and the VitaDB workflow sends a published release's package again.
 
