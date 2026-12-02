@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file.
 - On Android the 3D draws with less work per frame: faces wholly off the screen are left out, a pass's vertices upload at once, redundant GL state changes are skipped and compatible texture pages are batched (thanks to Roman Kharitonov). On an Android TV the 3D's CPU time in a race went from 24.9 to 1.6 ms a frame.
 - On Windows, macOS and Linux the race's see-through faces (smoke, shadows, glass) draw in layers with one copy of the screen per layer, instead of one copy per face, as the Vita and Android do. In a race the 3D's CPU time on a Mac went from 17.6 to 2.3 ms a frame, with the same pixels. `IGN_BATCH=0` brings back the copy per face.
 
+- On every platform the 3D leaves out the see-through faces (smoke, shadows, glass) that lie wholly off the screen, before they are drawn: on a Mac that was about a fifth of the race's draw calls, with the same pixels. `IGN_GLES_VISIBILITY_CULL=0` at build time turns it off.
+
 ### Fixed
 - On Android, starting without the game's files shows a message that says where to copy them, instead of a black screen that closes.
 

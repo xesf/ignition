@@ -11,8 +11,7 @@
 #include "test_gl3d_dyn_fetch.c"
 #undef main
 
-#if defined(IGN_GLES) && defined(__ANDROID__) && defined(IGN_GLES_VISIBILITY_CULL) && \
-    IGN_GLES_VISIBILITY_CULL == 1
+#if !defined(IGN_GLES_VISIBILITY_CULL) || IGN_GLES_VISIBILITY_CULL == 1
 #define TEST_CULL 1
 #else
 #define TEST_CULL 0

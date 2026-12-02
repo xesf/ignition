@@ -33,8 +33,10 @@
 #define IGN_DYN_ARENA 0
 #endif
 
-#if defined(IGN_GLES) && defined(__ANDROID__) && defined(IGN_GLES_VISIBILITY_CULL) && \
-    IGN_GLES_VISIBILITY_CULL == 1
+/* Faces through a table that lie wholly off the screen are left out before
+ * they are drawn; each costs a draw and may open a layer. IGN_GLES_VISIBILITY_CULL=0
+ * turns it off. */
+#if !defined(IGN_GLES_VISIBILITY_CULL) || IGN_GLES_VISIBILITY_CULL == 1
 #define IGN_VISIBILITY_CULL 1
 #else
 #define IGN_VISIBILITY_CULL 0
