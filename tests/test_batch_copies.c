@@ -5,10 +5,12 @@
  * fixed at library compile time. TEST_EXPECT_BATCH_COPIES is this test's
  * expectation for that build:
  *
- *   0 for explicit 0, for IGN_GLES outside Android with the flag
- *     undefined, and for any build without IGN_GLES (even with flag 1);
- *   1 for IGN_GLES with numeric IGN_GLES_BATCH_COPIES=1, and for Android
- *     IGN_GLES with the flag undefined.
+ *   0 for explicit 0, and for IGN_GLES outside Android with the flag
+ *     undefined;
+ *   1 for IGN_GLES with numeric IGN_GLES_BATCH_COPIES=1, for Android
+ *     IGN_GLES with the flag undefined, and for the desktop OpenGL
+ *     builds (no IGN_GLES), which this test cannot build: they need a
+ *     real GL header.
  *
  * Build this file once per library variant. The Android build-default
  * invocation (expectation 1) fails on the old source; explicit-0 and

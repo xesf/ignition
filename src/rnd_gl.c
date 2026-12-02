@@ -1518,10 +1518,13 @@ void rnd_present(void)
 {
 }
 
-/* Copies are dear on the tile-based Android path, which defaults to one
- * whole-frame copy per dependency layer. IGN_GLES_BATCH_COPIES=0 turns that
- * off and =1 enables it on any IGN_GLES build; other builds keep a copy per
- * face. */
+/* Copies are dear, so the 3D draws in layers: one whole-frame copy per
+ * dependency layer, instead of one per face through a table. That is the
+ * default on the desktop OpenGL builds (where it cut the race's 3D CPU time
+ * from 17.6 to 2.3 ms and drew the same pixels) and on Android.
+ * IGN_GLES_BATCH_COPIES=0 turns it off and =1 on for any IGN_GLES build;
+ * other IGN_GLES builds (the web) keep a copy per face. IGN_BATCH=0|1
+ * overrides all of these for one run. */
 int rnd_batch_copies(void)
 {
     /* IGN_BATCH=0|1 forces the layered draw off or on, to try it here. */
@@ -1539,7 +1542,9 @@ int rnd_batch_copies(void)
     return IGN_GLES_BATCH_COPIES == 1;
 #elif defined(IGN_GLES) && defined(__ANDROID__)
     return 1;
-#else
+#elif defined(IGN_GLES)
     return 0;
+#else
+    return 1;
 #endif
 }
