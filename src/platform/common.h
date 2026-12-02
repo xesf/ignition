@@ -56,4 +56,11 @@ const char *plat_host_exe_dir(void);
  * found. */
 const char *plat_find_data(const char *fallback);
 
+/* 1 when `dir` holds the extracted game (the menu palette is there). */
+int plat_has_game(const char *dir);
+
+/* Tells the player that `dir` has no game: the Android host shows it on
+ * the screen, since a phone has no terminal. Implemented by that host. */
+void plat_no_game(const char *dir);
+
 #endif /* IGN_PLATFORM_COMMON_H */

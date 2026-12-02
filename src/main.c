@@ -249,6 +249,13 @@ int main(int argc, char **argv)
 #endif
     }
     fprintf(stderr, "ignition %s, data: %s\n", IGN_VERSION, data);
+#ifdef __ANDROID__
+    /* Without the game the window would stay black until the load fails. */
+    if (!plat_has_game(data)) {
+        plat_no_game(data);
+        return 1;
+    }
+#endif
     vfs_set_root(data);
     if (view_name != NULL) {
         return view(view_name);

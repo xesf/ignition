@@ -251,6 +251,11 @@ static int find_cue(const char *dir, char *out, size_t size)
     return found;
 }
 
+int plat_has_game(const char *dir)
+{
+    return has_game(dir);
+}
+
 /* `base`/disc, extracted from a disc image in `base` when needed. */
 static int try_base(const char *base, char *out, size_t size)
 {

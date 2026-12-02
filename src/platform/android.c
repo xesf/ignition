@@ -452,6 +452,67 @@ const char *plat_host_pref_dir(void)
     return dir;
 }
 
+/* A toast, the only text this APK can show without Java code: it needs a
+ * looper on the thread that makes it. The system draws it, so it stays on
+ * the screen after the game has finished. */
+static void show_toast(const char *text)
+{
+    JavaVM *vm = s_app->activity->vm;
+    JNIEnv *env = NULL;
+    jclass looper, toast;
+    jmethodID prepare, make, show;
+    jstring message;
+    jobject t;
+
+    if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) {
+        return;
+    }
+    looper = (*env)->FindClass(env, "android/os/Looper");
+    toast = (*env)->FindClass(env, "android/widget/Toast");
+    if (looper != NULL && toast != NULL) {
+        prepare = (*env)->GetStaticMethodID(env, looper, "prepare", "()V");
+        make = (*env)->GetStaticMethodID(env, toast, "makeText",
+            "(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;");
+        show = (*env)->GetMethodID(env, toast, "show", "()V");
+        message = (*env)->NewStringUTF(env, text);
+        if (prepare != NULL && make != NULL && show != NULL && message != NULL) {
+            (*env)->CallStaticVoidMethod(env, looper, prepare);
+            t = (*env)->CallStaticObjectMethod(env, toast, make, s_app->activity->clazz,
+                                               message, 1 /* LENGTH_LONG */);
+            if (t != NULL) {
+                (*env)->CallVoidMethod(env, t, show);
+            }
+        }
+    }
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+    }
+    (*vm)->DetachCurrentThread(vm);
+}
+
+void plat_no_game(const char *dir)
+{
+    int waited;
+
+    fprintf(stderr, "ignition: no game in %s: copy the disc image (.cue and .bin files) into "
+            "Android/data/io.github.xesf.ignition/files/ and start again\n", dir);
+    show_toast("No game data. Copy the disc's .cue and .bin files into this app's files folder, "
+               "then start again.");
+    ANativeActivity_finish(s_app->activity);
+    /* Leave once the activity is gone; exiting first makes the system
+     * start it again. The toast stays up on its own. */
+    for (waited = 0; !s_app->destroyRequested && waited < 100; waited++) {
+        struct android_poll_source *source;
+        int events;
+
+        while (ALooper_pollOnce(50, NULL, &events, (void **)&source) >= 0) {
+            if (source != NULL) {
+                source->process(s_app, source);
+            }
+        }
+    }
+}
+
 /* stdout and stderr go to logcat. */
 static void *log_thread(void *arg)
 {
