@@ -60,9 +60,9 @@ static void shared_scene(int fail)
     a.z = b.z = 30;
     gl3d_set_dynamic(mesh, mesh + sizeof(mesh) / sizeof(mesh[0]));
     object_matrix(&sc, &a, 0, 0, m);
-    collect(&sc, &a, m, 1);
+    collect(&sc, &a, m, 1, 0);
     object_matrix(&sc, &b, 0, 0, m);
-    collect(&sc, &b, m, 1);
+    collect(&sc, &b, m, 1, 0);
     CHECK(s_dyn_count == 2);
     draw_dyns();
     CHECK(s_draw_count == (IGN_SHARED_PAGES_BUILD && !fail ? 1 : 2));
@@ -111,7 +111,7 @@ static void mixed_survivors(int fail_allocation)
         mesh[21] = i == 6 ? (s32)0xffff0000u : 1 << 16;
         s_tables_shd = i == 4 ? table_b : table_a;
         object_matrix(&sc, &object, 0, 0, m);
-        collect(&sc, &object, m, 1);
+        collect(&sc, &object, m, 1, 0);
     }
     CHECK(s_dyn_count == 7);
     for (i = 0; i < 6; i++) {

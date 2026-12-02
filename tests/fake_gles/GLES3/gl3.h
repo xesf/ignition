@@ -32,6 +32,9 @@ enum {
     GL_LEQUAL = 0x0203,
     GL_CULL_FACE = 0x0b44,
     GL_DEPTH_TEST = 0x0b71,
+    GL_BLEND = 0x0be2,
+    GL_ONE = 1,
+    GL_ONE_MINUS_SRC_ALPHA = 0x0303,
     GL_SCISSOR_TEST = 0x0c11,
     GL_POLYGON_OFFSET_FILL = 0x8037,
     GL_UNPACK_ROW_LENGTH = 0x0cf2,
@@ -55,6 +58,7 @@ enum {
     GL_R8 = 0x8229,
     GL_RG8 = 0x822b,
     GL_RGB8 = 0x8051,
+    GL_RGBA8 = 0x8058,
     GL_UNSIGNED_BYTE = 0x1401,
     GL_FLOAT = 0x1406,
     GL_STREAM_DRAW = 0x88e0,
@@ -110,6 +114,7 @@ void glDeleteRenderbuffers(GLsizei n, const GLuint *renderbuffers);
 void glDeleteShader(GLuint shader);
 void glDeleteTextures(GLsizei n, const GLuint *textures);
 void glDeleteVertexArrays(GLsizei n, const GLuint *arrays);
+void glBlendFunc(GLenum sfactor, GLenum dfactor);
 void glDepthFunc(GLenum func);
 void glDepthMask(GLboolean flag);
 void glDisable(GLenum cap);

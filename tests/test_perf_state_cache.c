@@ -864,6 +864,12 @@ void glDisable(GLenum cap)
     }
 }
 
+void glBlendFunc(GLenum sfactor, GLenum dfactor)
+{
+    (void)sfactor;
+    (void)dfactor;
+}
+
 void glDepthFunc(GLenum func)
 {
     s_calls.depth_func++;

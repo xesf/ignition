@@ -29,6 +29,23 @@ int rnd_batch_copies(void)
 
 #include "../src/gl3d.c"
 
+/* What the 3D effects (main's gl3d.c) read: the settings, the palette, the
+ * blend rows and the blend mode. No test turns the effects on. */
+u8 g_settings[SETTINGS_SIZE + 0x10];
+u8 g_video_palette[768];
+
+void fx_blend_rows(const u8 *table, const u8 *palette, u8 out[256 * 4])
+{
+    (void)table;
+    (void)palette;
+    memset(out, 0, 256 * 4);
+}
+
+void rnd_blend(int mode)
+{
+    (void)mode;
+}
+
 /* The software 3D boundary. The production path includes soft3d.h but the
  * tests drive the GL path; if --soft3d is entered here, the fixture is wrong. */
 int g_soft3d;
@@ -752,9 +769,9 @@ static void collect_shared_page_faces(void)
     gl3d_set_dynamic(mesh, mesh + sizeof(mesh) / sizeof(mesh[0]));
 
     object_matrix(&sc, &a, 0, 0, m);
-    collect(&sc, &a, m, 1);
+    collect(&sc, &a, m, 1, 0);
     object_matrix(&sc, &b, 0, 0, m);
-    collect(&sc, &b, m, 1);
+    collect(&sc, &b, m, 1, 0);
 }
 
 static void reset_pool_state(void)

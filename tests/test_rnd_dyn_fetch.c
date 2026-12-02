@@ -531,6 +531,11 @@ void glBindVertexArray(GLuint array)
 }
 
 VOID1(glDepthFunc, GLenum)
+void glBlendFunc(GLenum sfactor, GLenum dfactor)
+{
+    (void)sfactor;
+    (void)dfactor;
+}
 VOID1(glDepthMask, GLboolean)
 VOID1(glDisable, GLenum)
 VOID1(glEnable, GLenum)
