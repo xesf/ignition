@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- The desktop OpenGL renderer builds with GCC 14 and later: `glBlendFunc` is loaded with the other GL functions instead of being declared implicitly.
+
 ## [0.5.0] - 2026-12-03
 
 The 3D draws faster on every platform, and Android has 32-bit ARM and says when the game's files are missing.
