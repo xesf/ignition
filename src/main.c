@@ -54,6 +54,7 @@
 #include "vfs.h"
 #include "race/debug.h"
 #include "race/init.h"
+#include "race/view.h"
 #include "version.h"
 #include "video.h"
 
@@ -199,6 +200,8 @@ int main(int argc, char **argv)
             }
         } else if (strcmp(argv[i], "--res") == 0 && i + 1 < argc) {
             canvas_force_resolution(atoi(argv[++i]));
+        } else if (strcmp(argv[i], "--no-interp") == 0) {
+            g_race_interp = 0;
         } else if (strcmp(argv[i], "--autopilot") == 0) {
             g_race_autopilot = 1;
         } else if (strcmp(argv[i], "--background") == 0) {

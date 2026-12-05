@@ -55,8 +55,11 @@ The RESOLUTION menu offers those three modes and one more, **NATIVE**:
 - The race HUD sits at the window's edges, and the race's messages, boxes
   and results are drawn at the menus' size.
 
-Races run at the original's rate of 36 frames a second, as its game logic
-steps 36 times a second. The race effects (smoke, sparks, explosions,
+Races step at the original's rate of 36 times a second, as its game logic
+is made for. The port draws every frame of the display in between, each
+placing the cars, the objects and the camera between the last two steps,
+so the race moves at the display's rate (`--no-interp` shows only the
+steps, as the original). The race effects (smoke, sparks, explosions,
 nitro and rain) are drawn at 40% of the original's size.
 
 `--software` (or Alt+R in the game) switches the 2D drawing back to the CPU,
@@ -136,6 +139,7 @@ These options are for testing:
 | `--press MS:KEY[:HOLD]` | Presses `KEY` (a DirectInput scan code in hex) at `MS` milliseconds, held for `HOLD` milliseconds (60 by default). |
 | `--tap MS:X:Y` | Taps the menu at `MS` milliseconds, at `X` and `Y`, shares of the window from 0 to 1. |
 | `--shot MS:FILE.tga` | Saves a screenshot at `MS` milliseconds. |
+| `--no-interp` | Draws the race only at its 36 steps a second, as the original, without the frames in between. |
 | `--autopilot` | The computer drives the player's car. |
 | `--background` | Keeps running when the window is not in front. |
 

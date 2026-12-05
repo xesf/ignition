@@ -494,6 +494,13 @@ static const u8 s_clear[SCREEN_MAX_W * SCREEN_MAX_H];
 static struct { double y0, y1; int index; } s_fills[4];
 static int s_fill_count;
 
+int g_race_view_keep_back;
+
+void race_view_fill_reset(void)
+{
+    s_fill_count = 0;
+}
+
 void race_view_fill(double y0, double y1, int index)
 {
     if (g_soft3d) {
@@ -521,7 +528,7 @@ void race_draw_view(const struct scene *sc, struct scene_obj *const *objs, int n
         soft3d_race_view(first);
         return;
     }
-    if (first) {
+    if (first && !g_race_view_keep_back) {
         memset(g_back_buffer, 0, (size_t)g_screen_width * g_screen_height);
     }
     video_drawable_size(&w, &h);

@@ -8,7 +8,9 @@
  * views are drawn.
  */
 
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "app.h"
@@ -30,6 +32,7 @@
 #include "race/respawn.h"
 #include "race/sound.h"
 #include "race/view.h"
+#include "soft3d/soft3d.h"
 #include "startup.h"
 #include "stubs.h"
 #include "video.h"
@@ -45,6 +48,19 @@ s32 r_4949a0;                   /* when the CD was last checked */
 s32 r_5532ac_t, r_563ce4_t;     /* countdowns to the race's end */
 static double s_last_tick;      /* 0x603ad0 */
 
+/* Port addition: frame interpolation. The race steps at exactly 36
+ * ticks a second (whole ticks, the rest carried to the next frame), and
+ * every frame in between draws the view between the last two steps, so
+ * the race moves at the display's rate. --no-interp turns it off. */
+int g_race_interp = 1;
+static int s_interp;            /* this frame interpolates */
+static double s_step_len = 1.0; /* the ticks the last step took */
+
+static int interp_on(void)
+{
+    return g_race_interp && !g_soft3d && !r_494990 && g_race_net.stage == 4;
+}
+
 /* 0x420c00: the ticks since the last call; under a tick, nothing is
  * taken and the fraction comes back. */
 double race_frame_time(void)
@@ -55,7 +71,13 @@ double race_frame_time(void)
     if (dt < 1.0) {
         return dt;
     }
-    s_last_tick = now;
+    if (g_race_interp && dt <= 10.8) {
+        /* Whole ticks only: the race keeps to 36 steps a second. */
+        dt = floor(dt);
+        s_last_tick += dt;
+    } else {
+        s_last_tick = now;
+    }
     r_494984 = (s32)(36.0 / dt);
     g_fps_sum += r_494984;
     g_fps_count++;
@@ -212,7 +234,9 @@ static void race_step(double dt)
     }
     prof_end(PROF_CARS);
     prof_begin(PROF_PRESENT);
-    present_back_buffer();
+    if (!s_interp) {
+        present_back_buffer();
+    }
     prof_end(PROF_PRESENT);
 
     /* The fixed steps, one a tick. */
@@ -248,7 +272,14 @@ static void race_step(double dt)
     r_563d48_last = (s32)(g_frame_time - r_525e48) * 0.036;
     prof_end(PROF_TICKS);
     prof_begin(PROF_VIEW);
-    race_view(dt);
+    if (s_interp) {
+        race_view_defer();
+        race_view(dt);
+        race_view_snapshot();
+        s_step_len = dt;
+    } else {
+        race_view(dt);
+    }
     prof_end(PROF_VIEW);
 }
 
@@ -258,6 +289,7 @@ void race_frame(void)
     double dt;
 
     video_restore();
+    s_interp = interp_on();
     dt = race_frame_time();
     input_poll();
     if (!(r_494990 && g_race_net.mode == 2) && dt >= 1.0 && g_race_net.stage == 4) {
@@ -267,6 +299,13 @@ void race_frame(void)
         if (r_494990 == 1 && g_drivers[0].f08 > 0) {
             race_joystick();
         }
+    }
+    if (s_interp) {
+        /* The view one tick behind: between the last two steps. */
+        double frac = (s32)g_frame_time * 0.036 - s_last_tick;
+        double t = (frac + s_step_len - 1.0) / s_step_len;
+
+        race_view_interp(t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t);
     }
     /* Every 5 s, the CD music goes on again if it stopped. */
     if (r_4949a0 + 5 < (s32)r_553090 && race_cfg(0x0fb) != 0) {
