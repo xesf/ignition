@@ -9,9 +9,12 @@
  */
 
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "lisa/sprite.h"
+#include "game.h"
 #include "prof.h"
 #include "race/race.h"
 #include "race/cars.h"
@@ -189,10 +192,40 @@ static int lights_on(void)
     return r_552e48 >= 60.0 && r_552e48 < 130.0 && (s32)(r_552e48 * 0.125) % 2 == 0;
 }
 
+/* Frame interpolation (a port addition): while a step's view is
+ * deferred, draw_3d keeps each view's camera instead of drawing it. */
+struct view_rec {
+    struct scene cam;
+    int x0, x1, first;
+    s32 group;
+};
+
+static int s_defer;
+static struct view_rec s_rec[2], s_cur[2], s_prev[2];
+static int s_rec_n, s_cur_n, s_prev_n;
+static struct scene_obj *s_snap_cur, *s_snap_prev, *s_snap_save;
+static int s_snap_n, s_snap_cap, s_snap_valid;
+
 /* The 3D through g_scene: the visible cells' objects, at the GPU's
  * resolution. */
 static void draw_3d(int x0, int x1, int first)
 {
+    if (s_defer) {
+        if (s_rec_n < 2) {
+            struct view_rec *r = &s_rec[s_rec_n++];
+
+            r->cam = *g_scene;
+            r->x0 = x0;
+            r->x1 = x1;
+            r->first = first;
+            r->group = g_scene_group;
+        }
+        if (first) {
+            memset(g_back_buffer, 0, (size_t)g_screen_width * g_screen_height);
+        }
+        race_view_fill_reset();
+        return;
+    }
     prof_begin(PROF_GATHER);
     {
         /* The view takes the drawable's shape (race_draw_view): wider
@@ -490,4 +523,230 @@ void race_view(double dt)
             }
         }
     }
+}
+
+/* ---------------------------------------------- frame interpolation */
+
+void race_view_defer(void)
+{
+    s_defer = 1;
+    s_rec_n = 0;
+}
+
+/* After the step's view: its cameras, and where every object is. */
+void race_view_snapshot(void)
+{
+    struct scene_obj *pool, *t;
+    int n;
+
+    s_defer = 0;
+    memcpy(s_prev, s_cur, sizeof(s_cur));
+    s_prev_n = s_cur_n;
+    memcpy(s_cur, s_rec, sizeof(s_rec));
+    s_cur_n = s_rec_n;
+
+    pool = scene_obj_pool(&n);
+    if (pool == NULL || n <= 0) {
+        s_snap_valid = 0;
+        return;
+    }
+    if (n > s_snap_cap) {
+        free(s_snap_cur);
+        free(s_snap_prev);
+        free(s_snap_save);
+        s_snap_cur = calloc((size_t)n, sizeof(*s_snap_cur));
+        s_snap_prev = calloc((size_t)n, sizeof(*s_snap_prev));
+        s_snap_save = calloc((size_t)n, sizeof(*s_snap_save));
+        if (s_snap_cur == NULL || s_snap_prev == NULL || s_snap_save == NULL) {
+            s_snap_cap = 0;
+            s_snap_valid = 0;
+            return;
+        }
+        s_snap_cap = n;
+        s_snap_valid = 0;
+    }
+    t = s_snap_prev;
+    s_snap_prev = s_snap_cur;
+    s_snap_cur = t;
+    memcpy(s_snap_cur, pool, (size_t)n * sizeof(*pool));
+    /* The previous one counts once there is one of the same pool. */
+    s_snap_valid = s_snap_valid == 0 || s_snap_n != n ? (s_snap_n = n, -1) : 1;
+}
+
+/* Further than this between two steps (world units, tenths of a
+ * degree) is a jump, not movement: no in-betweens. */
+#define JUMP_DIST 1200
+#define JUMP_ANGLE 600.0
+
+static double wrap_angle(double d)
+{
+    d = fmod(d, 3600.0);
+    if (d > 1800.0) {
+        d -= 3600.0;
+    } else if (d < -1800.0) {
+        d += 3600.0;
+    }
+    return d;
+}
+
+/* From a to b, by t, the shorter way round; kept in 0..3599 when b is. */
+static double lerp_angle(double a, double b, double t)
+{
+    double r = a + wrap_angle(b - a) * t;
+
+    if (b >= 0.0 && b < 3600.0) {
+        if (r < 0.0) {
+            r += 3600.0;
+        } else if (r >= 3600.0) {
+            r -= 3600.0;
+        }
+    }
+    return r;
+}
+
+static s32 lerp_i(s32 a, s32 b, double t)
+{
+    return (s32)floor(a + (b - a) * t + 0.5);
+}
+
+static int far_apart(double dx, double dy, double dz)
+{
+    return dx * dx + dy * dy + dz * dz > (double)JUMP_DIST * JUMP_DIST;
+}
+
+static void lerp_cam(struct scene *out, const struct scene *a, const struct scene *b, double t)
+{
+    *out = *b;
+    if (far_apart(b->x - a->x, b->y - a->y, b->z - a->z)
+        || fabs(wrap_angle(b->yaw - a->yaw)) > JUMP_ANGLE
+        || fabs(wrap_angle(b->pitch - a->pitch)) > JUMP_ANGLE
+        || a->stage_lookat != b->stage_lookat) {
+        return;
+    }
+    out->x = a->x + (b->x - a->x) * t;
+    out->y = a->y + (b->y - a->y) * t;
+    out->z = a->z + (b->z - a->z) * t;
+    out->pitch = lerp_angle(a->pitch, b->pitch, t);
+    out->yaw = lerp_angle(a->yaw, b->yaw, t);
+    out->roll = lerp_angle(a->roll, b->roll, t);
+    out->target_x = lerp_i(a->target_x, b->target_x, t);
+    out->target_y = lerp_i(a->target_y, b->target_y, t);
+    out->target_z = lerp_i(a->target_z, b->target_z, t);
+}
+
+static s16 lerp_obj_angle(s16 a, s16 b, double t)
+{
+    return (s16)floor(lerp_angle(a, b, t) + 0.5);
+}
+
+/* Puts the objects that moved between the steps at t, keeping where
+ * they are in s_snap_save; returns how many. */
+static int place_objects(double t, int **moved_out)
+{
+    static int *moved;
+    static int moved_cap;
+    struct scene_obj *pool;
+    int i, n, m = 0;
+
+    *moved_out = NULL;
+    if (s_snap_valid != 1) {
+        return 0;
+    }
+    pool = scene_obj_pool(&n);
+    if (pool == NULL || n != s_snap_n) {
+        return 0;
+    }
+    if (n > moved_cap) {
+        free(moved);
+        moved = malloc((size_t)n * sizeof(*moved));
+        moved_cap = moved != NULL ? n : 0;
+        if (moved == NULL) {
+            return 0;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        struct scene_obj *o = &pool[i];
+        const struct scene_obj *a = &s_snap_prev[i], *b = &s_snap_cur[i];
+
+        if (o->mesh == NULL || o->mesh != b->mesh || a->mesh != b->mesh) {
+            continue;
+        }
+        if (a->x == b->x && a->y == b->y && a->z == b->z && a->ax == b->ax && a->ay == b->ay
+            && a->az == b->az) {
+            continue;
+        }
+        if (far_apart((double)b->x - a->x, (double)b->y - a->y, (double)b->z - a->z)
+            || fabs(wrap_angle((double)b->ax - a->ax)) > JUMP_ANGLE
+            || fabs(wrap_angle((double)b->ay - a->ay)) > JUMP_ANGLE
+            || fabs(wrap_angle((double)b->az - a->az)) > JUMP_ANGLE) {
+            continue;
+        }
+        s_snap_save[i] = *o;
+        o->x = lerp_i(a->x, b->x, t);
+        o->y = lerp_i(a->y, b->y, t);
+        o->z = lerp_i(a->z, b->z, t);
+        o->ax = lerp_obj_angle(a->ax, b->ax, t);
+        o->ay = lerp_obj_angle(a->ay, b->ay, t);
+        o->az = lerp_obj_angle(a->az, b->az, t);
+        moved[m++] = i;
+    }
+    *moved_out = moved;
+    return m;
+}
+
+static void restore_objects(const int *moved, int m)
+{
+    struct scene_obj *pool;
+    int i, n;
+
+    pool = scene_obj_pool(&n);
+    for (i = 0; i < m; i++) {
+        struct scene_obj *o = &pool[moved[i]];
+        const struct scene_obj *s = &s_snap_save[moved[i]];
+
+        o->x = s->x;
+        o->y = s->y;
+        o->z = s->z;
+        o->ax = s->ax;
+        o->ay = s->ay;
+        o->az = s->az;
+    }
+}
+
+void race_view_interp(double t)
+{
+    struct scene keep = *g_scene;
+    s32 keep_group = g_scene_group;
+    struct scene_desc *lights = &g_arrow_objs[g_driver_count];
+    int *moved, m, v;
+
+    if (s_cur_n == 0) {
+        present_back_buffer();
+        return;
+    }
+    m = place_objects(t, &moved);
+    race_view_fill_reset();
+    fills();
+    g_race_view_keep_back = 1;
+    for (v = 0; v < s_cur_n; v++) {
+        const struct view_rec *b = &s_cur[v];
+        const struct view_rec *a = s_prev_n == s_cur_n ? &s_prev[v] : b;
+        int linked = 0;
+
+        lerp_cam(g_scene, &a->cam, &b->cam, t);
+        g_scene_group = b->group;
+        if (lights_on() && lights[v].in_grid == 0) {
+            scene_obj_link(&lights[v]);
+            linked = 1;
+        }
+        draw_3d(b->x0, b->x1, b->first);
+        if (linked && lights[v].in_grid == 1) {
+            scene_obj_unlink(&lights[v]);
+        }
+    }
+    g_race_view_keep_back = 0;
+    restore_objects(moved, m);
+    *g_scene = keep;
+    g_scene_group = keep_group;
+    present_back_buffer();
 }
