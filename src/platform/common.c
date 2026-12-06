@@ -256,13 +256,19 @@ int plat_has_game(const char *dir)
     return has_game(dir);
 }
 
-/* `base`/disc, extracted from a disc image in `base` when needed. */
+/* `base` itself when the GOG or Steam release was copied into it as it
+ * is, else `base`/disc, extracted from a disc image in `base` when
+ * needed. */
 static int try_base(const char *base, char *out, size_t size)
 {
     char cue[1024];
 
     if (base == NULL || base[0] == '\0') {
         return 0;
+    }
+    if (has_game(base)) {
+        snprintf(out, size, "%s", base);
+        return 1;
     }
     snprintf(out, size, "%s/disc", base);
     if (has_game(out)) {
