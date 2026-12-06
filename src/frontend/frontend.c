@@ -509,16 +509,12 @@ void menu_present(void)
     s32 renderer;
 
     menu_sound_tick();
-    /* The RESOLUTION option takes effect as it changes, and sets the
-     * renderer to the resolution's default. */
+    /* The RESOLUTION option takes effect as it changes; the renderer
+     * stays as chosen. --res fixes the resolution whatever the option
+     * says. */
     if (res >= CANVAS_320X200 && res <= CANVAS_NATIVE && res != last) {
-        /* --res fixes the resolution whatever the option says. */
-        if (last != -1) {
+        if (last != -1 && res != canvas_resolution()) {
             canvas_set_resolution(res);
-            /* SOFT 3D stays: it races at the original's sizes. */
-            if (settings_get(SET_RENDERER) != 2) {
-                settings_set(SET_RENDERER, canvas_resolution() != CANVAS_NATIVE);
-            }
         }
         size_window(canvas_resolution());
         last = res;
