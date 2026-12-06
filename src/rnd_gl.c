@@ -584,7 +584,7 @@ static const char *s_dyn_fs =
     "in vec2 v_uv;\n"
     "flat in vec3 v_info;\n"
 #if IGN_DYN_FETCH_BUILD
-    "#ifdef IGN_FRAMEBUFFER_FETCH\n"
+    "#ifdef IGN_FETCH_INOUT\n"
     "inout vec2 o_index;\n"
     "#else\n"
 #endif
@@ -602,7 +602,7 @@ static const char *s_dyn_fs =
     "        if (u_use_table == 1) {\n"
 #if IGN_DYN_FETCH_BUILD
     "#ifdef IGN_FRAMEBUFFER_FETCH\n"
-    "            float d = o_index.r * 255.0;\n"
+    "            float d = IGN_LAST_INDEX * 255.0;\n"
     "#else\n"
 #endif
     "            float d = texelFetch(u_dst, ivec2(gl_FragCoord.xy), 0).r * 255.0;\n"
@@ -614,7 +614,7 @@ static const char *s_dyn_fs =
     "    } else if (u_use_table == 1) {\n"
 #if IGN_DYN_FETCH_BUILD
     "#ifdef IGN_FRAMEBUFFER_FETCH\n"
-    "        float d = o_index.r * 255.0;\n"
+    "        float d = IGN_LAST_INDEX * 255.0;\n"
     "#else\n"
 #endif
     "        float d = texelFetch(u_dst, ivec2(gl_FragCoord.xy), 0).r * 255.0;\n"
@@ -779,6 +779,9 @@ static struct fb *fb_rec(GLuint f)
     return &s_fb[f];
 }
 
+/* How the DYN shader reads the pixel under it, if it can. */
+enum { FETCH_NONE, FETCH_EXT, FETCH_ARM };
+
 static GLuint compile(GLenum type, const char *src, int fetch)
 {
     GLuint s = glCreateShader(type);
@@ -791,17 +794,30 @@ static GLuint compile(GLenum type, const char *src, int fetch)
         "precision highp int;\n"
         "precision highp sampler2D;\n"
         "precision highp sampler2DArray;\n";
+    /* EXT reads the pixel under the fragment through its own output,
+     * ARM (Mali) through gl_LastFragColorARM. */
     static const char es_fetch[] =
         "#version 300 es\n"
         "#extension GL_EXT_shader_framebuffer_fetch : require\n"
         "#define IGN_FRAMEBUFFER_FETCH 1\n"
+        "#define IGN_FETCH_INOUT 1\n"
+        "#define IGN_LAST_INDEX o_index.r\n"
+        "precision highp float;\n"
+        "precision highp int;\n"
+        "precision highp sampler2D;\n"
+        "precision highp sampler2DArray;\n";
+    static const char es_fetch_arm[] =
+        "#version 300 es\n"
+        "#extension GL_ARM_shader_framebuffer_fetch : require\n"
+        "#define IGN_FRAMEBUFFER_FETCH 1\n"
+        "#define IGN_LAST_INDEX gl_LastFragColorARM.r\n"
         "precision highp float;\n"
         "precision highp int;\n"
         "precision highp sampler2D;\n"
         "precision highp sampler2DArray;\n";
     const char *parts[2];
 
-    parts[0] = fetch ? es_fetch : es;
+    parts[0] = fetch == FETCH_ARM ? es_fetch_arm : fetch == FETCH_EXT ? es_fetch : es;
     parts[1] = strncmp(src, "#version 150\n", 13) == 0 ? src + 13 : src;
     glShaderSource(s, 2, parts, NULL);
 #else
@@ -910,10 +926,17 @@ static int dyn_fetch_extension(void)
         const char *ext = (const char *)glGetStringi(GL_EXTENSIONS, (GLuint)i);
 
         if (ext != NULL && strcmp(ext, "GL_EXT_shader_framebuffer_fetch") == 0) {
-            return 1;
+            return FETCH_EXT;
         }
     }
-    return 0;
+    for (i = 0; i < count; i++) {
+        const char *ext = (const char *)glGetStringi(GL_EXTENSIONS, (GLuint)i);
+
+        if (ext != NULL && strcmp(ext, "GL_ARM_shader_framebuffer_fetch") == 0) {
+            return FETCH_ARM;
+        }
+    }
+    return FETCH_NONE;
 #else
     return 0;
 #endif
@@ -927,13 +950,13 @@ int rnd_init(void)
         { s_dyn_vs, s_dyn_fs }, { s_raster_vs, s_raster_fs },
         { s_dyn_vs, s_particle_fs }, { s_present_vs, s_layer_fs },
     };
-    int p, fetch = 0;
+    int p, fetch = 0, kind = dyn_fetch_extension();
 
     state_cache_reset();
     s_dyn_framebuffer_fetch = 0;
     for (p = 0; p < RND_PROGRAMS; p++) {
-        if (p == RND_DYN && dyn_fetch_extension()) {
-            if (make_program(p, src[p][0], src[p][1], 1)) {
+        if (p == RND_DYN && kind != FETCH_NONE) {
+            if (make_program(p, src[p][0], src[p][1], kind)) {
                 fetch = 1;
             } else if (!make_program(p, src[p][0], src[p][1], 0)) {
                 state_cache_reset();
@@ -945,6 +968,11 @@ int rnd_init(void)
         }
     }
     s_dyn_framebuffer_fetch = fetch;
+#if IGN_DYN_FETCH_BUILD
+    fprintf(stderr, "rnd: see-through faces read the screen %s\n",
+            !fetch ? "from copies" : kind == FETCH_ARM ? "by ARM framebuffer fetch"
+                                                       : "by framebuffer fetch");
+#endif
     s_use = -1;
     state_cache_reset();
     return 1;

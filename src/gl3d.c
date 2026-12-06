@@ -1788,6 +1788,39 @@ static void draw_particles(void)
     rnd_depth(RND_DEPTH_LEQUAL, 0);
     rnd_offset(0);
     rnd_blend(RND_BLEND_PREMUL);
+#if IGN_DYN_ARENA
+    {
+        /* All the runs' vertices in one upload, then one draw a run:
+         * a mobile driver stalls or copies when a buffer that queued
+         * draws still read is written again, once a run. */
+        int runs = 0, total = 0, r;
+
+        for (i = 0; i < s_part_count;) {
+            const struct dyn *first = s_order[i];
+            int at = total;
+
+            while (i < s_part_count && s_order[i]->tex == first->tex
+                   && s_order[i]->table == first->table
+                   && s_order[i]->ground == first->ground) {
+                total = batch_add(total, s_order[i]);
+                i++;
+            }
+            s_runs[runs].first = first;
+            s_runs[runs].at = at;
+            s_runs[runs].count = total - at;
+            runs++;
+        }
+        rnd_stream_pass(s_batch, total);
+        for (r = 0; r < runs; r++) {
+            const struct dyn *first = s_runs[r].first;
+
+            rnd_offset(first->ground);
+            rnd_texture_unit(0, first->tex);
+            rnd_texture_unit(1, rows_for(first->table));
+            rnd_draw(RND_TRIANGLES, s_runs[r].at, s_runs[r].count);
+        }
+    }
+#else
     for (i = 0; i < s_part_count;) {
         const struct dyn *first = s_order[i];
         int n = 0;
@@ -1805,6 +1838,7 @@ static void draw_particles(void)
         rnd_stream(s_batch, n);
         rnd_draw(RND_TRIANGLES, 0, n);
     }
+#endif
     rnd_blend(RND_BLEND_OFF);
     rnd_offset(0);
     rnd_depth(RND_DEPTH_OFF, 1);
