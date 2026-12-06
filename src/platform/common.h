@@ -23,7 +23,8 @@ void plat_schedule_tap(u32 ms, float fx, float fy);
 
 /* Gamepad buttons, whatever the pad calls them: A is the bottom face
  * button (Cross), B the right (Circle), X the left (Square), Y the top
- * (Triangle). The left stick counts as the d-pad. */
+ * (Triangle). L and R are the shoulder buttons (L1, R1), LT and RT the
+ * triggers (L2, R2). The left stick counts as the d-pad. */
 enum {
     PAD_LEFT = 1 << 0,
     PAD_RIGHT = 1 << 1,
@@ -36,7 +37,9 @@ enum {
     PAD_L = 1 << 8,
     PAD_R = 1 << 9,
     PAD_START = 1 << 10,
-    PAD_SELECT = 1 << 11
+    PAD_SELECT = 1 << 11,
+    PAD_LT = 1 << 12,
+    PAD_RT = 1 << 13
 };
 
 /* Presses and releases keys so that they follow the pad's buttons: in

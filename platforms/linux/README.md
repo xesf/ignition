@@ -58,13 +58,16 @@ A gamepad presses the game's keys:
 | Button | In the menus | In a race |
 | --- | --- | --- |
 | D-pad, left stick | Move | Steer (up and down as in the menus) |
-| A | Select | Accelerate |
-| X | | Brake |
-| B | Back | Action |
-| Y | | Look back |
-| RB, RT / LB, LT | | Gear up / gear down |
+| A | Select | Action (the nitro) |
+| RT | | Accelerate |
+| LT | | Brake |
+| RB, LB | | Action (the nitro) |
+| Y / X | | Gear up / gear down |
+| B | Back | Look back |
 | Start | Select | Escape (pause) |
 | Back | Back | Enter |
 
 In a race, the buttons press the keys set for player 1 in the game's
-control options. The same layout applies on every platform.
+control options. The same layout applies on every platform but the
+Vita, which has no triggers. On a touch screen's pad, A accelerates, X
+brakes, B is the action and Y looks back.

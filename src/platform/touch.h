@@ -17,6 +17,10 @@
  * in pixels of the drawable, `id` tells fingers apart. */
 void touch_finger(long id, float x, float y, int down);
 
+/* Hides the pad until the screen is touched again. Android calls it
+ * when a gamepad or a keyboard is used. */
+void touch_hide(void);
+
 /* The PAD_* buttons (platform/common.h) the fingers hold, on a drawable
  * of `w` x `h`. */
 u32 touch_buttons(int w, int h);

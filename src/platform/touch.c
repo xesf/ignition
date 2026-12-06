@@ -8,31 +8,42 @@
 
 #include <string.h>
 
+#include "game.h"
 #include "platform/common.h"
 #include "platform/touch.h"
+#include "race/init.h"
 #include "rnd.h"
 
 /* In units of a sixth of the screen's height from the bottom left
  * (x < 0: from the right edge). */
+/* `race` is what a button presses in a race: the pad has no triggers
+ * or shoulder buttons, so A accelerates (RT), X brakes (LT), B is the
+ * nitro (R) and Y looks back (B). */
 static const struct button {
     float x, y, r;
-    u32 pad;
+    u32 pad, race;
 } s_buttons[] = {
-    { 1.0f, 1.9f, 0.55f, PAD_LEFT },
-    { 3.0f, 1.9f, 0.55f, PAD_RIGHT },
-    { 2.0f, 2.9f, 0.55f, PAD_UP },
-    { 2.0f, 0.9f, 0.55f, PAD_DOWN },
-    { -1.1f, 1.4f, 0.7f, PAD_A },
-    { -2.6f, 1.0f, 0.55f, PAD_X },
-    { -1.1f, 2.9f, 0.55f, PAD_B },
-    { -2.6f, 2.4f, 0.55f, PAD_Y },
-    { -0.6f, 5.5f, 0.35f, PAD_START },
-    { 0.6f, 5.5f, 0.35f, PAD_SELECT },
+    { 1.0f, 1.9f, 0.55f, PAD_LEFT, PAD_LEFT },
+    { 3.0f, 1.9f, 0.55f, PAD_RIGHT, PAD_RIGHT },
+    { 2.0f, 2.9f, 0.55f, PAD_UP, PAD_UP },
+    { 2.0f, 0.9f, 0.55f, PAD_DOWN, PAD_DOWN },
+    { -1.1f, 1.4f, 0.7f, PAD_A, PAD_RT },
+    { -2.6f, 1.0f, 0.55f, PAD_X, PAD_LT },
+    { -1.1f, 2.9f, 0.55f, PAD_B, PAD_R },
+    { -2.6f, 2.4f, 0.55f, PAD_Y, PAD_B },
+    { -0.6f, 5.5f, 0.35f, PAD_START, PAD_START },
+    { 0.6f, 5.5f, 0.35f, PAD_SELECT, PAD_SELECT },
 };
 
 enum { BUTTONS = sizeof(s_buttons) / sizeof(s_buttons[0]), FINGERS = 10, SIZE = 64 };
 
 static int s_seen;
+
+/* In a race until the finish; the results take the menus' buttons. */
+static int racing(void)
+{
+    return g_race_running == 1 && r_54f980 == -1.0;
+}
 static struct { long id; float x, y; int down; } s_fingers[FINGERS];
 static unsigned s_ring, s_lit, s_empty, s_palette;
 
@@ -87,11 +98,17 @@ static u32 held(int w, int h)
             dy = s_fingers[f].y - cy;
             /* A little slack around each button. */
             if (dx * dx + dy * dy < r * r * 1.4f) {
-                b |= s_buttons[i].pad;
+                b |= racing() ? s_buttons[i].race : s_buttons[i].pad;
             }
         }
     }
     return b;
+}
+
+void touch_hide(void)
+{
+    s_seen = 0;
+    memset(s_fingers, 0, sizeof(s_fingers));
 }
 
 u32 touch_buttons(int w, int h)
@@ -152,7 +169,8 @@ void touch_draw(int w, int h)
         rect[2] = (cx + r) / (float)w * 2.0f - 1.0f;
         rect[3] = 1.0f - (cy - r) / (float)h * 2.0f;
         rnd_uniform(RND_U_RECT, rect);
-        rnd_texture_unit(0, (on & s_buttons[i].pad) ? s_lit : s_ring);
+        rnd_texture_unit(0, (on & (racing() ? s_buttons[i].race
+                                   : s_buttons[i].pad)) ? s_lit : s_ring);
         rnd_draw(RND_STRIP, 0, 4);
     }
 }

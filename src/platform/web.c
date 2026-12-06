@@ -157,7 +157,7 @@ static EM_BOOL on_touch(int type, const EmscriptenTouchEvent *e, void *user)
 static u32 gamepad_buttons(void)
 {
     static const u32 map[17] = {
-        PAD_A, PAD_B, PAD_X, PAD_Y, PAD_L, PAD_R, PAD_L, PAD_R, PAD_SELECT, PAD_START,
+        PAD_A, PAD_B, PAD_X, PAD_Y, PAD_L, PAD_R, PAD_LT, PAD_RT, PAD_SELECT, PAD_START,
         0, 0, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, 0
     };
     u32 b = 0;

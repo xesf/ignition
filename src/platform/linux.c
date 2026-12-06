@@ -367,8 +367,10 @@ static u32 pad_read(struct pad *p)
         /* BTN_X and BTN_Y are BTN_NORTH and BTN_WEST: the Xbox letters. */
         case BTN_X: b |= PAD_X; break;
         case BTN_Y: b |= PAD_Y; break;
-        case BTN_TL: case BTN_TL2: b |= PAD_L; break;
-        case BTN_TR: case BTN_TR2: b |= PAD_R; break;
+        case BTN_TL: b |= PAD_L; break;
+        case BTN_TR: b |= PAD_R; break;
+        case BTN_TL2: b |= PAD_LT; break;
+        case BTN_TR2: b |= PAD_RT; break;
         case BTN_START: b |= PAD_START; break;
         case BTN_SELECT: b |= PAD_SELECT; break;
         case BTN_DPAD_UP: b |= PAD_UP; break;
@@ -390,10 +392,10 @@ static u32 pad_read(struct pad *p)
             break;
         /* Triggers, measured from where they rest. */
         case ABS_Z: case ABS_HAT2Y:
-            b |= v - p->rest[i] > PUSH ? PAD_L : 0;
+            b |= v - p->rest[i] > PUSH ? PAD_LT : 0;
             break;
         case ABS_RZ: case ABS_HAT2X:
-            b |= v - p->rest[i] > PUSH ? PAD_R : 0;
+            b |= v - p->rest[i] > PUSH ? PAD_RT : 0;
             break;
         default:
             break;

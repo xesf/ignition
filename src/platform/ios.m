@@ -438,8 +438,10 @@ static u32 controller_buttons(void)
         b |= g.buttonB.pressed ? PAD_B : 0;
         b |= g.buttonX.pressed ? PAD_X : 0;
         b |= g.buttonY.pressed ? PAD_Y : 0;
-        b |= g.leftShoulder.pressed || g.leftTrigger.pressed ? PAD_L : 0;
-        b |= g.rightShoulder.pressed || g.rightTrigger.pressed ? PAD_R : 0;
+        b |= g.leftShoulder.pressed ? PAD_L : 0;
+        b |= g.rightShoulder.pressed ? PAD_R : 0;
+        b |= g.leftTrigger.pressed ? PAD_LT : 0;
+        b |= g.rightTrigger.pressed ? PAD_RT : 0;
         b |= g.buttonMenu.pressed ? PAD_START : 0;
         if (g.buttonOptions != nil) {
             b |= g.buttonOptions.pressed ? PAD_SELECT : 0;

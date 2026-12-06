@@ -152,8 +152,10 @@ static u32 map_button(int32_t code)
     case AKEYCODE_BUTTON_B: return PAD_B;
     case AKEYCODE_BUTTON_X: return PAD_X;
     case AKEYCODE_BUTTON_Y: return PAD_Y;
-    case AKEYCODE_BUTTON_L1: case AKEYCODE_BUTTON_L2: return PAD_L;
-    case AKEYCODE_BUTTON_R1: case AKEYCODE_BUTTON_R2: return PAD_R;
+    case AKEYCODE_BUTTON_L1: return PAD_L;
+    case AKEYCODE_BUTTON_R1: return PAD_R;
+    case AKEYCODE_BUTTON_L2: return PAD_LT;
+    case AKEYCODE_BUTTON_R2: return PAD_RT;
     case AKEYCODE_BUTTON_START: return PAD_START;
     case AKEYCODE_BUTTON_SELECT: return PAD_SELECT;
     default: return 0;
@@ -168,6 +170,10 @@ static int32_t on_input(struct android_app *app, AInputEvent *e)
         int down = AKeyEvent_getAction(e) == AKEY_EVENT_ACTION_DOWN;
         u32 button = map_button(code);
         int dik = map_key(code);
+
+        if (down && (button != 0 || dik != 0)) {
+            touch_hide();
+        }
 
         if (button != 0) {
             s_pad_keys = down ? s_pad_keys | button : s_pad_keys & ~button;
@@ -196,12 +202,19 @@ static int32_t on_input(struct android_app *app, AInputEvent *e)
             float hy = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_HAT_Y, 0);
             float lt = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_LTRIGGER, 0);
             float rt = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RTRIGGER, 0);
+            /* Some pads report their triggers as brake and gas. */
+            float br = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_BRAKE, 0);
+            float gas = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_GAS, 0);
 
             s_pad_axes = (x < -0.5f || hx < -0.5f ? PAD_LEFT : 0)
                        | (x > 0.5f || hx > 0.5f ? PAD_RIGHT : 0)
                        | (y < -0.5f || hy < -0.5f ? PAD_UP : 0)
                        | (y > 0.5f || hy > 0.5f ? PAD_DOWN : 0)
-                       | (lt > 0.5f ? PAD_L : 0) | (rt > 0.5f ? PAD_R : 0);
+                       | (lt > 0.5f || br > 0.5f ? PAD_LT : 0)
+                       | (rt > 0.5f || gas > 0.5f ? PAD_RT : 0);
+            if (s_pad_axes != 0) {
+                touch_hide();
+            }
             return 1;
         }
         for (i = 0; i < n; i++) {

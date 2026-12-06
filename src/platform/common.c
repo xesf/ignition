@@ -143,6 +143,7 @@ static void pad_keys(u32 b, u8 *keys)
     int a = (b & PAD_A) != 0, bb = (b & PAD_B) != 0;
     int x = (b & PAD_X) != 0, y = (b & PAD_Y) != 0;
     int l = (b & PAD_L) != 0, r = (b & PAD_R) != 0;
+    int lt = (b & PAD_LT) != 0, rt = (b & PAD_RT) != 0;
     int start = (b & PAD_START) != 0, select = (b & PAD_SELECT) != 0;
 
     memset(keys, 0, 256);
@@ -172,15 +173,21 @@ static void pad_keys(u32 b, u8 *keys)
             want(keys, right, DIK_RIGHT);
             want(keys, a, DIK_RETURN);
             want(keys, bb, DIK_ESCAPE);
+        } else if (r_54f980 != -1.0) {
+            /* After the finish: A turns the results' pages, as Enter. */
+            want(keys, a, DIK_RETURN);
         } else {
             want(keys, left, k[0]);
             want(keys, right, k[1]);
-            want(keys, a, k[2]);
-            want(keys, x, k[3]);
-            want(keys, r, k[4]);
-            want(keys, l, k[5]);
-            want(keys, bb, k[6]);
-            want(keys, y, k[7]);
+            /* RT accelerates, LT brakes, A or a shoulder button is the
+             * action (the nitro), Y and X shift up and down, B looks
+             * back. */
+            want(keys, rt, k[2]);
+            want(keys, lt, k[3]);
+            want(keys, y, k[4]);
+            want(keys, x, k[5]);
+            want(keys, a || l || r, k[6]);
+            want(keys, bb, k[7]);
         }
     }
 }

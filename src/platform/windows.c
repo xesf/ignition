@@ -368,8 +368,10 @@ static u32 xinput_buttons(void)
         b |= (w & XINPUT_GAMEPAD_B) ? PAD_B : 0;
         b |= (w & XINPUT_GAMEPAD_X) ? PAD_X : 0;
         b |= (w & XINPUT_GAMEPAD_Y) ? PAD_Y : 0;
-        b |= (w & XINPUT_GAMEPAD_LEFT_SHOULDER) || st.Gamepad.bLeftTrigger > 64 ? PAD_L : 0;
-        b |= (w & XINPUT_GAMEPAD_RIGHT_SHOULDER) || st.Gamepad.bRightTrigger > 64 ? PAD_R : 0;
+        b |= (w & XINPUT_GAMEPAD_LEFT_SHOULDER) ? PAD_L : 0;
+        b |= (w & XINPUT_GAMEPAD_RIGHT_SHOULDER) ? PAD_R : 0;
+        b |= st.Gamepad.bLeftTrigger > 64 ? PAD_LT : 0;
+        b |= st.Gamepad.bRightTrigger > 64 ? PAD_RT : 0;
         b |= (w & XINPUT_GAMEPAD_START) ? PAD_START : 0;
         b |= (w & XINPUT_GAMEPAD_BACK) ? PAD_SELECT : 0;
     }
