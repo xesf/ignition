@@ -56,11 +56,14 @@ The RESOLUTION menu offers those three modes and one more, **NATIVE**:
   and results are drawn at the menus' size.
 
 Races step at the original's rate of 36 times a second, as its game logic
-is made for. The port draws every frame of the display in between, each
-placing the cars, the objects and the camera between the last two steps,
-so the race moves at the display's rate (`--no-interp` shows only the
-steps, as the original). The race effects (smoke, sparks, explosions,
-nitro and rain) are drawn at 40% of the original's size.
+is made for. With SMOOTHING on in GFX OPTIONS, the port draws every frame
+of the display in between, each placing the cars, the objects and the
+camera between the last two steps, so the race moves at the display's
+rate. It is on by default, but off on the Vita and Android; off, or with
+`--no-interp`, the race shows only its steps, as the original.
+
+The race effects (smoke, sparks, explosions, nitro and rain) are drawn
+at 40% of the original's size.
 
 `--software` (or Alt+R in the game) switches the 2D drawing back to the CPU,
 as the original does it. `--soft3d` (or SOFT 3D for RENDERER in GFX OPTIONS)

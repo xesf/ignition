@@ -78,7 +78,7 @@ struct menu_page {
 };
 
 /* The settings, saved as ign_win.btz (0x4bf580). */
-extern u8 g_settings[SETTINGS_SIZE + 0x10];
+extern u8 g_settings[SETTINGS_SIZE + 0x20];
 
 extern struct menu_page *const g_menu_pages[MENU_LANGUAGES][MENU_PAGE_SLOTS];
 /* The 25 pages of 0x4be768, for each language. */

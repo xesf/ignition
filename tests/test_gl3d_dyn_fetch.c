@@ -31,7 +31,7 @@ int rnd_batch_copies(void)
 
 /* What the 3D effects (main's gl3d.c) read: the settings, the palette, the
  * blend rows and the blend mode. No test turns the effects on. */
-u8 g_settings[SETTINGS_SIZE + 0x10];
+u8 g_settings[SETTINGS_SIZE + 0x20];
 u8 g_video_palette[768];
 
 void fx_blend_rows(const u8 *table, const u8 *palette, u8 out[256 * 4])

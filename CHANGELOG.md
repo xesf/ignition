@@ -19,7 +19,7 @@ All notable changes to this project are documented in this file.
 - The cars' shadows are the original's rectangles again, instead of octagons.
 
 ### Added
-- Races move at the display's rate: the race still steps 36 times a second, and every frame in between draws the cars, the objects and the camera between the last two steps. On a 60 Hz screen a race shows 60 frames a second instead of 36, without the uneven frame pacing. `--no-interp` brings back the original's 36 frames.
+- Races move at the display's rate: the race still steps 36 times a second, and every frame in between draws the cars, the objects and the camera between the last two steps. On a 60 Hz screen a race shows 60 frames a second instead of 36, without the uneven frame pacing. SMOOTHING in GFX OPTIONS turns it on or off; it is on by default, but off on the Vita and Android until measured there. `--no-interp` turns it off for one run.
 
 ## [0.5.0] - 2026-12-03
 

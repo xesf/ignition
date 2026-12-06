@@ -35,12 +35,20 @@ enum {
     SET_MUSIC_VOLUME = 0x59c,
     /* The effects' drawing, in ign_port.cfg: 0 2D (sprites on the 2D
      * layers), 1 3D (sprites in the 3D scene). Read when a race starts. */
-    SET_EFFECTS = 0x5a0
+    SET_EFFECTS = 0x5a0,
+    /* Frame interpolation, in ign_port.cfg: 0 the race draws its 36
+     * steps a second only, 1 every frame of the display too
+     * (race/view.c). */
+    SET_SMOOTHING = 0x5a4
 };
 
 /* --effects 2d|3d: 0 or 1 overrides the saved effects setting once the
  * port's settings are loaded; -1 keeps it. Defined in frontend.c. */
 extern int g_effects_override;
+
+/* --no-interp: 0 overrides the saved SMOOTHING; -1 keeps it. Defined in
+ * frontend.c. */
+extern int g_smoothing_override;
 
 static inline s32 settings_get(int offset)
 {

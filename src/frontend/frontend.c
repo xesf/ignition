@@ -24,6 +24,7 @@
 #include "menu/engine.h"
 #include "menu/pages.h"
 #include "pic.h"
+#include "race/view.h"
 #include "platform/platform.h"
 #include "settings.h"
 #include "soft3d/soft3d.h"
@@ -238,18 +239,34 @@ static void add_native_resolution(void)
 
 /* The port's settings, which ign_win.btz has no room for (the race
  * writes that file at its own size): the renderer, the music's volume,
- * then the effects. */
+ * the effects, then SMOOTHING. */
 #define PORT_SETTINGS "ign_port.cfg"
 
 int g_effects_override = -1;
+int g_smoothing_override = -1;
+
+/* SMOOTHING's default: off on the Vita and Android until it has been
+ * measured there, as it draws the 3D at the display's rate. */
+#if defined(__vita__) || defined(__ANDROID__)
+#define SMOOTHING_DEFAULT 0
+#else
+#define SMOOTHING_DEFAULT 1
+#endif
+
+static void smoothing_apply(void)
+{
+    g_race_interp = g_smoothing_override >= 0 ? g_smoothing_override
+                                              : settings_get(SET_SMOOTHING);
+}
 
 static void port_settings_save(void)
 {
-    s32 v[3];
+    s32 v[4];
 
     v[0] = settings_get(SET_RENDERER);
     v[1] = settings_get(SET_MUSIC_VOLUME);
     v[2] = settings_get(SET_EFFECTS);
+    v[3] = settings_get(SET_SMOOTHING);
     file_write(PORT_SETTINGS, v, sizeof(v));
 }
 
@@ -330,11 +347,12 @@ static struct menu_page *page_with(int lang, int offset, int *index)
 }
 
 /* The port's items:
- * - GFX OPTIONS gets RENDERER, then EFFECTS last: HARDWARE draws the 2D
- *   on the GPU, SOFTWARE on the CPU as the original (the 3D on the GPU),
- *   SOFT 3D the 3D on the CPU too, with the original's pipeline
- *   (src/soft3d/). EFFECTS is 2D or 3D (SET_EFFECTS). The page goes up
- *   for the two rows, so that 320 x 200 holds it.
+ * - GFX OPTIONS gets RENDERER, EFFECTS, then SMOOTHING last: HARDWARE
+ *   draws the 2D on the GPU, SOFTWARE on the CPU as the original (the 3D
+ *   on the GPU), SOFT 3D the 3D on the CPU too, with the original's
+ *   pipeline (src/soft3d/). EFFECTS is 2D or 3D (SET_EFFECTS). SMOOTHING
+ *   draws the race at the display's rate (SET_SMOOTHING). The page goes
+ *   up for the rows, so that 320 x 200 holds it.
  * - SOUND OPTIONS gets MUSIC VOL. under CD MUSIC, 0 to 10, as SFX
  *   VOLUME, which the original has for the effects alone. */
 static void add_port_options(void)
@@ -342,14 +360,17 @@ static void add_port_options(void)
     enum { RAISE = 15, ROW = 19, MAX_ITEMS = 16 };
     static const char *const renderer[3] = { "HARDWARE", "SOFTWARE", "SOFT 3D" };
     static const char *const effects[2] = { "2D", "3D" };
+    static const char *const off_on[2] = { "OFF", "ON" };
     static const char *const levels[11] = {
         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"
     };
     static struct menu_item gfx_items[MENU_LANGUAGES][MAX_ITEMS];
     static struct menu_item effects_items[MENU_LANGUAGES][MAX_ITEMS];
+    static struct menu_item smoothing_items[MENU_LANGUAGES][MAX_ITEMS];
     static struct menu_item sound_items[MENU_LANGUAGES][MAX_ITEMS];
     static struct menu_visual gfx_visuals[MENU_LANGUAGES][8];
     static struct menu_visual effects_visuals[MENU_LANGUAGES][6];
+    static struct menu_visual smoothing_visuals[MENU_LANGUAGES][6];
     static struct menu_visual music_visuals[MENU_LANGUAGES][24];
     static int done;
     int lang, k;
@@ -396,6 +417,16 @@ static void add_port_options(void)
                     insert_item(p, effects_items[lang], p->count, pair, &n, lowest + 2 * ROW);
                     raise += ROW;
                 }
+                if (p->count < MAX_ITEMS) {
+                    n.offset = SET_SMOOTHING;
+                    n.min = 0;
+                    n.max = 1;
+                    n.label = "SMOOTHING";
+                    n.names = off_on;
+                    n.visuals = smoothing_visuals[lang];
+                    insert_item(p, smoothing_items[lang], p->count, pair, &n, lowest + 3 * ROW);
+                    raise += ROW;
+                }
                 for (k = 0; k < p->count; k++) {
                     if (p->items[k].value != NULL && p->items[k].visuals != NULL) {
                         move_item(&p->items[k], -raise);
@@ -428,17 +459,19 @@ static void add_port_options(void)
  * effects. */
 static void port_settings_load(int resolution)
 {
-    s32 v[3];
+    s32 v[4];
     int words;
 
     v[0] = resolution == CANVAS_NATIVE ? 0 : 1;
     v[1] = 10;
     /* 2D everywhere: on the Vita, 3D has not been faster than 2D yet. */
     v[2] = 0;
+    v[3] = SMOOTHING_DEFAULT;
     if (file_exists(PORT_SETTINGS) == 1) {
         long size = file_size(PORT_SETTINGS);
 
-        words = size >= 3 * (long)sizeof(s32) ? 3 : size >= 2 * (long)sizeof(s32) ? 2 : 1;
+        words = (int)(size / (long)sizeof(s32));
+        words = words > 4 ? 4 : words < 1 ? 1 : words;
         file_read_at(PORT_SETTINGS, v, words * sizeof(s32), 0);
     }
     if (!canvas_hardware() && v[0] == 0) {
@@ -454,6 +487,8 @@ static void port_settings_load(int resolution)
     settings_set(SET_RENDERER, v[0]);
     settings_set(SET_MUSIC_VOLUME, v[1] < 0 ? 0 : v[1] > 10 ? 10 : v[1]);
     settings_set(SET_EFFECTS, v[2] < 0 ? 0 : v[2] > 1 ? 1 : v[2]);
+    settings_set(SET_SMOOTHING, v[3] != 0);
+    smoothing_apply();
     g_soft3d = v[0] == 2;
     canvas_set_hardware(v[0] == 0);
     cd_set_music_volume(settings_get(SET_MUSIC_VOLUME));
@@ -504,7 +539,7 @@ void menu_present(void)
     const s32 *mode = g_menu_modes[g_menu_mode_index];
     s32 res = settings_get(SET_RESOLUTION);
 
-    static s32 last_renderer = -1, last_music = -1, last_effects = -1;
+    static s32 last_renderer = -1, last_music = -1, last_effects = -1, last_smoothing = -1;
     static int last_hardware = -1;
     s32 renderer;
 
@@ -545,6 +580,13 @@ void menu_present(void)
             port_settings_save();
         }
         last_effects = settings_get(SET_EFFECTS);
+    }
+    if (settings_get(SET_SMOOTHING) != last_smoothing) {
+        smoothing_apply();
+        if (last_smoothing != -1) {
+            port_settings_save();
+        }
+        last_smoothing = settings_get(SET_SMOOTHING);
     }
     last_hardware = canvas_hardware();
     video_blit(g_menu_screen, mode[0], 0, 0, mode[0], mode[1], 0, 0);

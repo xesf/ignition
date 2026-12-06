@@ -51,7 +51,8 @@ static double s_last_tick;      /* 0x603ad0 */
 /* Port addition: frame interpolation. The race steps at exactly 36
  * ticks a second (whole ticks, the rest carried to the next frame), and
  * every frame in between draws the view between the last two steps, so
- * the race moves at the display's rate. --no-interp turns it off. */
+ * the race moves at the display's rate. GFX OPTIONS' SMOOTHING sets it
+ * (frontend.c); --no-interp turns it off. */
 int g_race_interp = 1;
 static int s_interp;            /* this frame interpolates */
 static double s_step_len = 1.0; /* the ticks the last step took */
@@ -71,7 +72,7 @@ double race_frame_time(void)
     if (dt < 1.0) {
         return dt;
     }
-    if (g_race_interp && dt <= 10.8) {
+    if (s_interp && dt <= 10.8) {
         /* Whole ticks only: the race keeps to 36 steps a second. */
         dt = floor(dt);
         s_last_tick += dt;

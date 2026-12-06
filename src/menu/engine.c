@@ -35,7 +35,7 @@ enum {
     TEXT_SIZE = 0x80
 };
 
-u8 g_settings[SETTINGS_SIZE + 0x10];   /* 0x4bf580 */
+u8 g_settings[SETTINGS_SIZE + 0x20];   /* 0x4bf580 */
 struct menu_context g_menu;             /* 0x4c50d0 */
 struct menu_snapshot g_menu_view;       /* 0x4c52a0 */
 
