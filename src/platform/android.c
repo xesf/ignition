@@ -507,10 +507,11 @@ void plat_no_game(const char *dir)
 {
     int waited;
 
-    fprintf(stderr, "ignition: no game in %s: copy the disc image (.cue and .bin files) into "
-            "Android/data/io.github.xesf.ignition/files/ and start again\n", dir);
-    show_toast("No game data. Copy the disc's .cue and .bin files into this app's files folder, "
-               "then start again.");
+    fprintf(stderr, "ignition: no game in %s: copy the game's files (as installed, or the disc "
+            "image's .cue and .bin files) into Android/data/io.github.xesf.ignition/files/ "
+            "and start again\n", dir);
+    show_toast("No game data. Copy the game's files, as installed or the disc's .cue and .bin "
+               "files, into this app's files folder, then start again.");
     ANativeActivity_finish(s_app->activity);
     /* Leave once the activity is gone; exiting first makes the system
      * start it again. The toast stays up on its own. */

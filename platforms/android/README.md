@@ -53,22 +53,38 @@ update an APK signed with a different key.
 
 ## Game data
 
-Start the app once, so that its folder exists. Then copy the disc image
-of your own copy of the game (the `.cue` file and its `.bin` files) into
+Start the app once, so that its folder exists. Then copy your own copy
+of the game into
 
 ```
 Android/data/io.github.xesf.ignition/files/
 ```
 
-over USB from a computer, or with adb:
+over USB from a computer, or with adb. The game reads its files from
+that folder, and takes them in any of these forms:
+
+- The game as installed: the GOG or Steam release, or the CD's files,
+  copied as they are (`BALTAZAR/`, `CARS/`, `LEVELS/` and the rest).
+  They are used where they are.
+- A `disc/` folder holding the CD's files.
+- The disc image: the `.cue` file and its `.bin` files. At the next
+  start, the game copies the files out of the image into `disc/` in the
+  same folder.
+
+For example, with adb, from the folder of a GOG or Steam install:
+
+```sh
+adb push . /sdcard/Android/data/io.github.xesf.ignition/files/
+```
+
+or from a disc image's folder:
 
 ```sh
 adb push *.cue *.bin /sdcard/Android/data/io.github.xesf.ignition/files/
 ```
 
-At the next start, the game copies the files out of the image into
-`disc/` in the same folder. A `disc/` folder with the CD's files works
-too.
+On Android 11 and later many file managers cannot open `Android/data`;
+a computer over USB or adb can.
 
 ## Controls
 
