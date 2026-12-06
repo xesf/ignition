@@ -254,6 +254,11 @@ int main(int argc, char **argv)
     fprintf(stderr, "ignition %s, data: %s\n", IGN_VERSION, data);
 #ifdef __ANDROID__
     /* Without the game the window would stay black until the load fails. */
+    if (!plat_has_game(data) && plat_import_game()) {
+        /* Again, extracting the disc image the import brought. */
+        data = plat_find_data(DEFAULT_DATA);
+        fprintf(stderr, "ignition: imported, data: %s\n", data);
+    }
     if (!plat_has_game(data)) {
         plat_no_game(data);
         return 1;

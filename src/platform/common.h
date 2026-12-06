@@ -66,4 +66,8 @@ int plat_has_game(const char *dir);
  * the screen, since a phone has no terminal. Implemented by that host. */
 void plat_no_game(const char *dir);
 
+/* Lets the player pick the game's folder and copies it into the app's
+ * folder: 1 once copied. Implemented by the Android host. */
+int plat_import_game(void);
+
 #endif /* IGN_PLATFORM_COMMON_H */

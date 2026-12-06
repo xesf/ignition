@@ -503,6 +503,52 @@ static void show_toast(const char *text)
     (*vm)->DetachCurrentThread(vm);
 }
 
+/* IgnitionActivity's import (platforms/android/java): it asks for the
+ * folder with the game, checks it and copies it into the app's folder,
+ * while this thread keeps the looper going. 1 once the files are in
+ * place; 0 when the player quits, or the system has no file browser. */
+int plat_import_game(void)
+{
+    JavaVM *vm = s_app->activity->vm;
+    JNIEnv *env = NULL;
+    jobject activity = s_app->activity->clazz;
+    jclass cls;
+    jmethodID start, state;
+    int result = 0;
+
+    if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) {
+        return 0;
+    }
+    cls = (*env)->GetObjectClass(env, activity);
+    start = cls != NULL ? (*env)->GetMethodID(env, cls, "startImport", "()V") : NULL;
+    state = cls != NULL ? (*env)->GetMethodID(env, cls, "importState", "()I") : NULL;
+    if (start == NULL || state == NULL) {
+        (*env)->ExceptionClear(env);
+        (*vm)->DetachCurrentThread(vm);
+        return 0;
+    }
+    (*env)->CallVoidMethod(env, activity, start);
+    for (;;) {
+        jint st;
+
+        poll_looper(100);
+        if (s_quit) {
+            break;
+        }
+        st = (*env)->CallIntMethod(env, activity, state);
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+            break;
+        }
+        if (st != 0) {
+            result = st == 1;
+            break;
+        }
+    }
+    (*vm)->DetachCurrentThread(vm);
+    return result;
+}
+
 void plat_no_game(const char *dir)
 {
     int waited;

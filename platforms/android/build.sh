@@ -1,7 +1,8 @@
 #!/bin/sh
 # Ignition - Android APK, built with the SDK's command-line tools only (no
-# Gradle, no Java): the NDK compiles libignition.so per ABI, aapt2 links
-# the manifest and the icon, apksigner signs.
+# Gradle): the NDK compiles libignition.so per ABI, javac and d8 the
+# activity (java/), aapt2 links the manifest and the icon, apksigner
+# signs.
 #
 #   platforms/android/build.sh [version]     -> build-android/ignition.apk
 #
@@ -71,6 +72,14 @@ done
     --manifest "$HERE/AndroidManifest.xml" -R "$OUT/res.zip" \
     --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" \
     --version-code "$VCODE" --version-name "$VNAME"
+
+# The activity: javac against the platform, d8 into classes.dex.
+rm -rf "$OUT/classes" && mkdir -p "$OUT/classes" "$OUT/dex"
+javac -nowarn -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -classpath "$ANDROID_JAR" \
+    -d "$OUT/classes" $(find "$HERE/java" -name '*.java') 2>&1 | grep -v "bootstrap classpath\|^1 warning\|^warning: \[options\]" || true
+"$BT/d8" --release --min-api "$MIN_SDK" --lib "$ANDROID_JAR" --output "$OUT/dex" \
+    $(find "$OUT/classes" -name '*.class')
+(cd "$OUT/dex" && zip -q -X "$OUT/unsigned.apk" classes.dex)
 
 # Native libraries go in uncompressed, so they can be mapped in place.
 (cd "$OUT/apk" && zip -q -X -0 -r "$OUT/unsigned.apk" lib)
