@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file.
 - On Android, the GOG or Steam release copied as it is into the app's folder was not found, and the game asked for its files.
 - The chosen renderer (GPU or CPU 2D) was reset at each start unless the resolution was NATIVE. Choosing a resolution no longer changes the renderer either.
 - After a race, a gamepad's A turns the results' pages; before, only Back/Select did.
+- The desktop OpenGL renderer builds with GCC 14 and later: `glBlendFunc` is loaded with the other GL functions instead of being declared implicitly.
 
 ### Changed
 - In a race, a gamepad's RT accelerates, LT brakes, A and the shoulder buttons fire the nitro (the action), Y and X shift up and down, and B looks back. The touch pad keeps its buttons, and the Vita its layout.

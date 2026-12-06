@@ -60,6 +60,7 @@ unsigned rnd_gl_screen_fbo;
     X(PFNGLBINDTEXTUREPROC, glBindTexture) \
     X(PFNGLBINDVERTEXARRAYPROC, glBindVertexArray) \
     X(PFNGLBLITFRAMEBUFFERPROC, glBlitFramebuffer) \
+    X(PFNGLBLENDFUNCPROC, glBlendFunc) \
     X(PFNGLBUFFERDATAPROC, glBufferData) \
     X(PFNGLBUFFERSUBDATAPROC, glBufferSubData) \
     X(PFNGLCLEARPROC, glClear) \
@@ -144,6 +145,7 @@ int rnd_gl_load(void *(*get)(const char *name))
 #define glBindTexture p_glBindTexture
 #define glBindVertexArray p_glBindVertexArray
 #define glBlitFramebuffer p_glBlitFramebuffer
+#define glBlendFunc p_glBlendFunc
 #define glBufferData p_glBufferData
 #define glBufferSubData p_glBufferSubData
 #define glClear p_glClear
