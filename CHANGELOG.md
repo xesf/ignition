@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- After the on-screen touch pad had shown, the race's 3D drew black, wholly or in spots: the frame's depth was not cleared.
+- On Android, the GOG or Steam release copied as it is into the app's folder was not found, and the game asked for its files.
+- The chosen renderer (GPU or CPU 2D) was reset at each start unless the resolution was NATIVE. Choosing a resolution no longer changes the renderer either.
+- After a race, a gamepad's A turns the results' pages; before, only Back/Select did.
+
+### Changed
+- In a race, a gamepad's RT accelerates, LT brakes, A and the shoulder buttons fire the nitro (the action), Y and X shift up and down, and B looks back. The touch pad keeps its buttons, and the Vita its layout.
+- On Android, using a gamepad hides the touch pad until the screen is touched again.
+- On Android, the race's 3D effects draw with one upload a frame: on a Mali-G76 they took 35-39 ms a frame in rain before, and at most 2.1 ms after.
+- On Mali GPUs, the see-through faces read the screen through ARM's framebuffer fetch instead of copies.
+- The cars' shadows are the original's rectangles again, instead of octagons.
+
 ## [0.5.0] - 2026-12-03
 
 The 3D draws faster on every platform, and Android has 32-bit ARM and says when the game's files are missing.
