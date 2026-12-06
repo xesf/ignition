@@ -1259,6 +1259,12 @@ void rnd_clear(const float *rgba, int depth)
         glClearDepth(1.0);
 #endif
         mask |= GL_DEPTH_BUFFER_BIT;
+        /* glClear leaves the depth buffer alone while depth writes are
+         * off, as the last pass of a frame (the touch pad) leaves them. */
+        glDepthMask(GL_TRUE);
+#if IGN_STATE_CACHE_BUILD
+        s_state.depth_write = 1;
+#endif
     }
     glClear(mask);
 }
