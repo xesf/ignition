@@ -18,6 +18,9 @@ All notable changes to this project are documented in this file.
 - On Mali GPUs, the see-through faces read the screen through ARM's framebuffer fetch instead of copies.
 - The cars' shadows are the original's rectangles again, instead of octagons.
 
+### Added
+- Races move at the display's rate: the race still steps 36 times a second, and every frame in between draws the cars, the objects and the camera between the last two steps. On a 60 Hz screen a race shows 60 frames a second instead of 36, without the uneven frame pacing. `--no-interp` brings back the original's 36 frames.
+
 ## [0.5.0] - 2026-12-03
 
 The 3D draws faster on every platform, and Android has 32-bit ARM and says when the game's files are missing.

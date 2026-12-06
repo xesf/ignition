@@ -184,6 +184,10 @@ void race_debug_view(void);
 struct scene;
 struct scene_obj;
 void race_view_fill(double y0, double y1, int index);
+/* Drops the queued fills; race_draw_view leaves the back buffer as it
+ * is while g_race_view_keep_back is set (frame interpolation). */
+void race_view_fill_reset(void);
+extern int g_race_view_keep_back;
 void race_draw_view(const struct scene *sc, struct scene_obj *const *objs, int n, int x0, int x1,
                     int first);
 
