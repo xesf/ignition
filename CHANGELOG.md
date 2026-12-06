@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-06
+
+Android imports the game from a folder the player picks.
+
+### Added
+- On Android, starting without the game asks for the folder that holds it, through Android's file browser: the game as installed, a `disc/` folder or a disc image. The app checks the folder and copies the files into its own folder, so that `Android/data` need not be reached. Copying the files there by hand still works.
+
 ## [0.6.0] - 2026-12-06
 
 Races can move at the display's rate, Android draws its effects far faster and no longer goes black after a touch, and a gamepad's triggers drive.
