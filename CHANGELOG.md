@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-06
+
+Races can move at the display's rate, Android draws its effects far faster and no longer goes black after a touch, and a gamepad's triggers drive.
+
 ### Fixed
 - After the on-screen touch pad had shown, the race's 3D drew black, wholly or in spots: the frame's depth was not cleared.
 - On Android, the GOG or Steam release copied as it is into the app's folder was not found, and the game asked for its files.
