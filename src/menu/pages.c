@@ -529,10 +529,20 @@ static void make_choice_sprites(void)
         struct menu_page *tracks = page(PAGE_TRACK);
         int locked = 2 - page(PAGE_DIFFICULTY)->items[0].max;
 
-        tracks->items[6].kind = 1;
-        tracks->items[7].kind = 1;
+        /* The original shows items 6 and 7 and hides the last `locked`
+         * of them, but the page has seven tracks: its item 7 lies past
+         * the page's items, and writing it there broke what follows (a
+         * crash on iOS after choosing the car, with all unlocked, where
+         * a 1 stayed in a pointer). Only the page's own items here. */
+        for (i = 6; i <= 7; i++) {
+            if (i < tracks->count) {
+                tracks->items[i].kind = 1;
+            }
+        }
         for (i = 0; i < locked; i++) {
-            tracks->items[7 - i].kind = 0;
+            if (7 - i < tracks->count) {
+                tracks->items[7 - i].kind = 0;
+            }
         }
         fe_4be728 = 0;
         g_menu_desc.width = g_menu_desc.stride = 0x73;
