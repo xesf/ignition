@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-08
+
+iOS no longer crashes with everything unlocked, runs far faster and keeps the HUD clear of the screen's corners. GAME OPTIONS can unlock everything.
+
+### Fixed
+- With everything unlocked, every mode but Championship crashed on iOS right after choosing the car. The track page wrote past its last item, as the original does; on iOS a pointer was there.
+- In the race's pause menu and its Y/N question, the touch pad's A accelerated instead of choosing RESTART or QUIT.
+- The iOS app built with the Xcode 27 SDK stopped at launch: it now uses scenes.
+- On iOS, the rounded corners and the camera's cut-out hid parts of the HUD. The game stays inside the screen's safe area across its width.
+
+### Changed
+- On iOS, screen copies stay on the GPU: menus and races took 300-550 ms a frame at NATIVE on an iPhone 15 Pro, and now run at 60 fps.
+- The 2D effects read the pixel under them through framebuffer fetch on Apple and Mali GPUs, instead of copying the screen. On the iPhone a race with EFFECTS 2D went from 110-237 ms to mostly 16.7 ms a frame.
+- Only the HUD rows that changed are uploaded each frame, instead of the whole 2D layer (not on the Vita).
+- On iOS the game waits between race steps instead of spinning, which kept a CPU core busy and slowed the GPU.
+- SMOOTHING is off by default on iOS, as on the Vita and Android.
+
+### Added
+- UNLOCK ALL in GAME OPTIONS gives every difficulty, track and bonus car, as winning the last championship does.
+
 ## [0.6.1] - 2026-12-06
 
 Android imports the game from a folder the player picks.
