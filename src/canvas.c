@@ -647,12 +647,13 @@ static void snapshot_rect(struct surface *s, float x0, float y0, float x1, float
 
 /* Binds the table and, if it can blend, the pixels under the
  * rectangle: a copy of the whole surface, taken again only where it is
- * stale, so draws that do not overlap share one. */
+ * stale, so draws that do not overlap share one. With framebuffer fetch
+ * the shader reads the pixel under it itself, and no copy is taken. */
 static void use_table(struct surface *s, const u8 *table, float x0, float y0, float x1, float y1)
 {
     struct table *t = table_get(table);
 
-    if (t->blends && copy_stale(s, x0, y0, x1, y1)) {
+    if (t->blends && !rnd_canvas_framebuffer_fetch() && copy_stale(s, x0, y0, x1, y1)) {
         rnd_copy(s->copy, 0, 0, s->pw, s->ph);
         s->copy_ok = 1;
         s->dirty_n = 0;

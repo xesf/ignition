@@ -215,14 +215,14 @@ int rnd_gl_load(void *(*get)(const char *name))
 
 enum { WORK_UNIT = 7 };
 
-#if defined(IGN_GLES) && defined(__ANDROID__) && defined(IGN_GLES_FRAMEBUFFER_FETCH) && \
-    IGN_GLES_FRAMEBUFFER_FETCH == 1
+#if defined(IGN_GLES) && defined(IGN_GLES_FRAMEBUFFER_FETCH) && IGN_GLES_FRAMEBUFFER_FETCH == 1
 #define IGN_DYN_FETCH_BUILD 1
 #else
 #define IGN_DYN_FETCH_BUILD 0
 #endif
 
 static int s_dyn_framebuffer_fetch;
+static int s_canvas_framebuffer_fetch;
 
 /* Optional GL state cache for Android's GLES backend. */
 #if defined(IGN_GLES) && defined(__ANDROID__) && defined(IGN_GLES_STATE_CACHE) && \
@@ -472,7 +472,15 @@ static const char *s_canvas_fs =
     "uniform sampler2D u_dst;\n"
     "uniform int u_mode;\n"
     "in vec2 v_uv;\n"
+#if IGN_DYN_FETCH_BUILD
+    "#ifdef IGN_FETCH_INOUT\n"
+    "inout float o_index;\n"
+    "#else\n"
+#endif
     "out float o_index;\n"
+#if IGN_DYN_FETCH_BUILD
+    "#endif\n"
+#endif
     "void main() {\n"
     "    ivec2 size = textureSize(u_src, 0);\n"
     "    ivec2 t = clamp(ivec2(floor(v_uv)), ivec2(0), size - 1);\n"
@@ -485,7 +493,15 @@ static const char *s_canvas_fs =
     "        if (cls == 1) {\n"
     "            s = row.g;\n"
     "        } else {\n"
+#if IGN_DYN_FETCH_BUILD
+    "#ifdef IGN_FRAMEBUFFER_FETCH\n"
+    "            float d = IGN_LAST_SCALAR;\n"
+    "#else\n"
+#endif
     "            float d = texelFetch(u_dst, ivec2(gl_FragCoord.xy), 0).r;\n"
+#if IGN_DYN_FETCH_BUILD
+    "#endif\n"
+#endif
     "            s = texelFetch(u_table, ivec2(int(d * 255.0 + 0.5), si), 0).r;\n"
     "        }\n"
     "    }\n"
@@ -752,6 +768,9 @@ struct fb {
 static struct fb *s_fb;
 static unsigned s_fb_cap;
 static GLuint s_bound;
+#if defined(IGN_GLES) && defined(IGN_GLES_BLIT_COPIES)
+static void blit_fb_forget(GLuint tex);
+#endif
 
 static void *grow(void *p, unsigned *cap, unsigned need, size_t size)
 {
@@ -804,6 +823,7 @@ static GLuint compile(GLenum type, const char *src, int fetch)
         "#define IGN_FRAMEBUFFER_FETCH 1\n"
         "#define IGN_FETCH_INOUT 1\n"
         "#define IGN_LAST_INDEX o_index.r\n"
+        "#define IGN_LAST_SCALAR o_index\n"
         "precision highp float;\n"
         "precision highp int;\n"
         "precision highp sampler2D;\n"
@@ -813,6 +833,7 @@ static GLuint compile(GLenum type, const char *src, int fetch)
         "#extension GL_ARM_shader_framebuffer_fetch : require\n"
         "#define IGN_FRAMEBUFFER_FETCH 1\n"
         "#define IGN_LAST_INDEX gl_LastFragColorARM.r\n"
+        "#define IGN_LAST_SCALAR gl_LastFragColorARM.r\n"
         "precision highp float;\n"
         "precision highp int;\n"
         "precision highp sampler2D;\n"
@@ -952,14 +973,19 @@ int rnd_init(void)
         { s_dyn_vs, s_dyn_fs }, { s_raster_vs, s_raster_fs },
         { s_dyn_vs, s_particle_fs }, { s_present_vs, s_layer_fs },
     };
-    int p, fetch = 0, kind = dyn_fetch_extension();
+    int p, fetch = 0, canvas_fetch = 0, kind = dyn_fetch_extension();
 
     state_cache_reset();
     s_dyn_framebuffer_fetch = 0;
+    s_canvas_framebuffer_fetch = 0;
     for (p = 0; p < RND_PROGRAMS; p++) {
-        if (p == RND_DYN && kind != FETCH_NONE) {
+        if ((p == RND_DYN || p == RND_CANVAS) && kind != FETCH_NONE) {
             if (make_program(p, src[p][0], src[p][1], kind)) {
-                fetch = 1;
+                if (p == RND_DYN) {
+                    fetch = 1;
+                } else {
+                    canvas_fetch = 1;
+                }
             } else if (!make_program(p, src[p][0], src[p][1], 0)) {
                 state_cache_reset();
                 return 0;
@@ -970,6 +996,7 @@ int rnd_init(void)
         }
     }
     s_dyn_framebuffer_fetch = fetch;
+    s_canvas_framebuffer_fetch = canvas_fetch;
 #if IGN_DYN_FETCH_BUILD
     fprintf(stderr, "rnd: see-through faces read the screen %s\n",
             !fetch ? "from copies" : kind == FETCH_ARM ? "by ARM framebuffer fetch"
@@ -985,6 +1012,7 @@ void rnd_shutdown(void)
     int p;
 
     s_dyn_framebuffer_fetch = 0;
+    s_canvas_framebuffer_fetch = 0;
     for (p = 0; p < RND_PROGRAMS; p++) {
         glDeleteProgram(s_prog[p].program);
         glDeleteVertexArrays(1, &s_prog[p].vao);
@@ -1000,6 +1028,11 @@ void rnd_shutdown(void)
 int rnd_dyn_framebuffer_fetch(void)
 {
     return s_dyn_framebuffer_fetch;
+}
+
+int rnd_canvas_framebuffer_fetch(void)
+{
+    return s_canvas_framebuffer_fetch;
 }
 #endif
 
@@ -1062,11 +1095,32 @@ void rnd_texture_set(unsigned tex, int w, int h, const void *pixels, int pitch)
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 }
 
+int rnd_texture_rows(unsigned tex, int y, int h, const void *pixels, int pitch)
+{
+    struct tex *r = tex_rec(tex);
+    int unit;
+
+    if (y < 0 || h <= 0 || y + h > r->h) {
+        return 0;
+    }
+    unit = state_active_texture(WORK_UNIT);
+    state_bind_2d(unit, tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, pitch != 0 && pitch != r->w ? pitch : 0);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y, r->w, h, gl_format(r->format), GL_UNSIGNED_BYTE,
+                    pixels);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    return 1;
+}
+
 void rnd_texture_free(unsigned tex)
 {
     GLuint t = tex;
 
     if (t != 0) {
+#if defined(IGN_GLES) && defined(IGN_GLES_BLIT_COPIES)
+        blit_fb_forget(t);
+#endif
         glDeleteTextures(1, &t);
         state_texture_freed(t);
         memset(tex_rec(t), 0, sizeof(struct tex));
@@ -1328,12 +1382,75 @@ void rnd_read(int x, int y, int w, int h, int format, void *out, int pitch)
     glPixelStorei(GL_PACK_ROW_LENGTH, 0);
 }
 
+#if defined(IGN_GLES) && defined(IGN_GLES_BLIT_COPIES)
+/* IGN_GLES_BLIT_COPIES (the iOS build): on iOS, OpenGL ES runs on
+ * Metal, and glCopyTexSubImage2D reads the frame back to the CPU and
+ * uploads it again: at the screen's size, a few hundred ms a frame. A
+ * blit into a framebuffer on the texture stays on the GPU. The
+ * framebuffers are kept, one per texture copied into. */
+enum { BLIT_FBS = 32 };
+static struct { GLuint tex, fb; int ok; } s_blit_fbs[BLIT_FBS];
+
+static int blit_fb(GLuint tex, GLuint *fb)
+{
+    int i, free_slot = -1;
+
+    for (i = 0; i < BLIT_FBS; i++) {
+        if (s_blit_fbs[i].tex == tex) {
+            *fb = s_blit_fbs[i].fb;
+            return s_blit_fbs[i].ok;
+        }
+        if (s_blit_fbs[i].tex == 0 && free_slot < 0) {
+            free_slot = i;
+        }
+    }
+    if (free_slot < 0) {
+        return 0;
+    }
+    glGenFramebuffers(1, fb);
+    glBindFramebuffer(GL_FRAMEBUFFER, *fb);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    s_blit_fbs[free_slot].tex = tex;
+    s_blit_fbs[free_slot].fb = *fb;
+    s_blit_fbs[free_slot].ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindFramebuffer(GL_FRAMEBUFFER, FB(s_bound));
+    return s_blit_fbs[free_slot].ok;
+}
+
+static void blit_fb_forget(GLuint tex)
+{
+    int i;
+
+    for (i = 0; i < BLIT_FBS; i++) {
+        if (s_blit_fbs[i].tex == tex) {
+            glDeleteFramebuffers(1, &s_blit_fbs[i].fb);
+            s_blit_fbs[i].tex = 0;
+            s_blit_fbs[i].fb = 0;
+        }
+    }
+}
+#endif
+
 void rnd_copy(unsigned tex, int x, int y, int w, int h)
 {
     int unit;
 
     prof_count(PROF_COPY_CALLS, 1);
     prof_count(PROF_COPY_PIXELS, (uint64_t)w * (uint64_t)h);
+#if defined(IGN_GLES) && defined(IGN_GLES_BLIT_COPIES)
+    {
+        GLuint fb;
+
+        if (blit_fb(tex, &fb)) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, FB(s_bound));
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb);
+            glBlitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h,
+                              GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, FB(s_bound));
+            return;
+        }
+    }
+#endif
     unit = state_active_texture(WORK_UNIT);
     state_bind_2d(unit, tex);
     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, x, y, x, y, w, h);

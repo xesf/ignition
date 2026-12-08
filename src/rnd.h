@@ -68,8 +68,16 @@ void rnd_shutdown(void);
  * active. Other backends need no implementation. */
 #if defined(IGN_GLES)
 int rnd_dyn_framebuffer_fetch(void);
+/* The same for the canvas's table draws (the 2D effects' blending):
+ * 1 when they read the pixel under them without a copy. */
+int rnd_canvas_framebuffer_fetch(void);
 #else
 static inline int rnd_dyn_framebuffer_fetch(void)
+{
+    return 0;
+}
+
+static inline int rnd_canvas_framebuffer_fetch(void)
 {
     return 0;
 }
@@ -96,6 +104,10 @@ void rnd_page_pool_release(unsigned tex);
 unsigned rnd_texture(int format, int w, int h, const void *pixels, int pitch);
 /* New contents for the whole texture, which may change its size. */
 void rnd_texture_set(unsigned tex, int w, int h, const void *pixels, int pitch);
+/* Rows y to y + h - 1 of a texture rnd_texture_set gave its size,
+ * pixels pointing at row y. 0 where the backend cannot (then set it
+ * whole). */
+int rnd_texture_rows(unsigned tex, int y, int h, const void *pixels, int pitch);
 void rnd_texture_free(unsigned tex);
 /* `count` R8 pages of 256 x 256, one after the other in `pixels`,
  * repeating; freed with rnd_texture_free. */

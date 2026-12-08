@@ -40,7 +40,13 @@ add_executable(Ignition MACOSX_BUNDLE ${IGN_SOURCES})
 set_property(TARGET Ignition PROPERTY C_STANDARD 99)
 target_include_directories(Ignition PRIVATE ${SRC})
 target_compile_definitions(Ignition PRIVATE
-    IGN_GLES GLES_SILENCE_DEPRECATION _DEFAULT_SOURCE IGN_VERSION="${IGN_VERSION}")
+    IGN_GLES IGN_IOS GLES_SILENCE_DEPRECATION _DEFAULT_SOURCE IGN_VERSION="${IGN_VERSION}"
+    # Screen copies as GPU blits: see rnd_copy in src/rnd_gl.c.
+    IGN_GLES_BLIT_COPIES
+    # Apple GPUs read the pixel under a fragment (GL_EXT_shader_framebuffer_fetch):
+    # the see-through faces and the 2D effects take no copies then. The
+    # other faces through a table draw in layers, a copy per layer.
+    IGN_GLES_FRAMEBUFFER_FETCH=1 IGN_GLES_BATCH_COPIES=1)
 # platform/ios.m has the app's main and runs main.c's under this name.
 set_source_files_properties(${SRC}/main.c PROPERTIES COMPILE_DEFINITIONS main=ign_main)
 

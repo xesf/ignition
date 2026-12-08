@@ -1662,6 +1662,17 @@ unsigned rnd_texture(int format, int w, int h, const void *pixels, int pitch)
     return t;
 }
 
+/* The textures fill from a ring or in place: no part updates. */
+int rnd_texture_rows(unsigned tex, int y, int h, const void *pixels, int pitch)
+{
+    (void)tex;
+    (void)y;
+    (void)h;
+    (void)pixels;
+    (void)pitch;
+    return 0;
+}
+
 void rnd_texture_set(unsigned tex, int w, int h, const void *pixels, int pitch)
 {
     s_stats.uploads++;

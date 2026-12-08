@@ -136,8 +136,12 @@ test_soft3d: tests/test_soft3d.c $(TEST_OBJ)
 test_fx_blend: tests/test_fx_blend.c $(SRCDIR)/fx_blend.c
 	$(CC) $(CFLAGS) $^ -lm -o $@
 
-test: test_lisa test_menu test_settings test_soft3d test_sound test_fx_blend test-renderer
+test_gfx_rows: tests/test_gfx_rows.c $(SRCDIR)/gfx.c
+	$(CC) $(CFLAGS) $^ -o $@
+
+test: test_lisa test_menu test_settings test_soft3d test_sound test_fx_blend test_gfx_rows test-renderer
 	./test_fx_blend
+	./test_gfx_rows
 	./test_lisa $(BUILD)
 	./test_soft3d
 	./test_menu

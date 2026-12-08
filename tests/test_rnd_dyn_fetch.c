@@ -274,6 +274,20 @@ static const char *source_with(const char *needle)
     return NULL;
 }
 
+/* The first used source with both needles. */
+static const char *source_with_both(const char *needle, const char *other)
+{
+    int i;
+
+    for (i = 0; i < s_shader_count; i++) {
+        if (s_shaders[i].used && strstr(s_shaders[i].source, needle) != NULL &&
+            strstr(s_shaders[i].source, other) != NULL) {
+            return s_shaders[i].source;
+        }
+    }
+    return NULL;
+}
+
 static void extensions_set(const char *const *extensions, int count)
 {
     s_extensions = extensions;
@@ -772,7 +786,9 @@ static void run_init_case(const char *label, const char *const *extensions, int 
     CHECK(rnd_dyn_framebuffer_fetch() == expect_active);
 
     if (expect_active) {
-        const char *fetch = source_with("GL_EXT_shader_framebuffer_fetch");
+        /* The DYN shader's fetch variant; the canvas's has its own. */
+        const char *fetch = source_with_both("GL_EXT_shader_framebuffer_fetch", "u_pages");
+        const char *canvas = source_with_both("GL_EXT_shader_framebuffer_fetch", "u_rows");
         const char *extension;
         const char *define;
         const char *precision;
@@ -789,6 +805,11 @@ static void run_init_case(const char *label, const char *const *extensions, int 
             CHECK(define != NULL && precision != NULL && define < precision);
             CHECK(strstr(fetch, "inout vec2 o_index;") != NULL);
             CHECK(strstr(fetch, "#ifdef IGN_FRAMEBUFFER_FETCH") != NULL);
+        }
+        if (canvas != NULL) {
+            CHECK(strstr(canvas, "inout float o_index;") != NULL);
+            CHECK(strstr(canvas, "IGN_LAST_SCALAR") != NULL);
+            CHECK(rnd_canvas_framebuffer_fetch() == 1);
         }
     }
 
