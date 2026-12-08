@@ -39,10 +39,14 @@ enum { BUTTONS = sizeof(s_buttons) / sizeof(s_buttons[0]), FINGERS = 10, SIZE = 
 
 static int s_seen;
 
-/* In a race until the finish; the results take the menus' buttons. */
+extern s32 g_race_5285c8;       /* game.c: the race's Y/N question is up */
+
+/* Driving: in a race until the finish, and not paused or asking Y/N.
+ * The pause menu, the question and the results take the menus'
+ * buttons, so that A chooses (RESTART, QUIT) instead of accelerating. */
 static int racing(void)
 {
-    return g_race_running == 1 && r_54f980 == -1.0;
+    return g_race_running == 1 && r_54f980 == -1.0 && r_494990 == 0 && g_race_5285c8 != 1;
 }
 static struct { long id; float x, y; int down; } s_fingers[FINGERS];
 static unsigned s_ring, s_lit, s_empty, s_palette;
