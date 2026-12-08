@@ -245,9 +245,10 @@ static void add_native_resolution(void)
 int g_effects_override = -1;
 int g_smoothing_override = -1;
 
-/* SMOOTHING's default: off on the Vita and Android until it has been
- * measured there, as it draws the 3D at the display's rate. */
-#if defined(__vita__) || defined(__ANDROID__)
+/* SMOOTHING's default: off on the Vita, Android and iOS, where drawing
+ * the 3D at the display's rate costs more than it gives (on an iPhone 15
+ * Pro the effects slowed it down). */
+#if defined(__vita__) || defined(__ANDROID__) || defined(IGN_IOS)
 #define SMOOTHING_DEFAULT 0
 #else
 #define SMOOTHING_DEFAULT 1

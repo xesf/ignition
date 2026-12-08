@@ -59,7 +59,7 @@ Races step at the original's rate of 36 times a second, as its game logic
 is made for. With SMOOTHING on in GFX OPTIONS, the port draws every frame
 of the display in between, each placing the cars, the objects and the
 camera between the last two steps, so the race moves at the display's
-rate. It is on by default, but off on the Vita and Android; off, or with
+rate. It is on by default, but off on the Vita, Android and iOS; off, or with
 `--no-interp`, the race shows only its steps, as the original.
 
 The race effects (smoke, sparks, explosions, nitro and rain) are drawn

@@ -49,6 +49,8 @@ static GLint s_width, s_height;
 static volatile int s_background;
 static volatile int s_layout_changed;
 static int s_quit;
+static int s_presented;
+static volatile int s_controllers_changed = 1;
 static dispatch_semaphore_t s_view_ready;
 
 /* ------------------------------------------------------------ events */
@@ -210,16 +212,34 @@ static int map_usage(GCKeyCode usage)
 @end
 
 @interface IgnViewController : UIViewController
+@property (strong, nonatomic) IgnView *game;
 @end
 
 @implementation IgnViewController
+/* The game's view goes inside the screen's safe area across its width,
+ * clear of the rounded corners and the camera's cut-out; black on
+ * either side. It keeps the whole height. */
 - (void)loadView
 {
-    IgnView *view = [[IgnView alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    UIView *root = [[UIView alloc] initWithFrame:[UIScreen mainScreen].bounds];
 
-    view.multipleTouchEnabled = YES;
-    view.contentScaleFactor = [UIScreen mainScreen].nativeScale;
-    self.view = view;
+    root.backgroundColor = [UIColor blackColor];
+    self.game = [[IgnView alloc] initWithFrame:root.bounds];
+    self.game.multipleTouchEnabled = YES;
+    self.game.contentScaleFactor = [UIScreen mainScreen].nativeScale;
+    [root addSubview:self.game];
+    self.view = root;
+}
+
+- (void)viewDidLayoutSubviews
+{
+    UIEdgeInsets in = self.view.safeAreaInsets;
+    CGRect b = self.view.bounds;
+    CGFloat side = in.left > in.right ? in.left : in.right;
+    CGRect f = CGRectMake(side, 0, b.size.width - 2 * side, b.size.height);
+
+    [super viewDidLayoutSubviews];
+    self.game.frame = f;
 }
 
 - (BOOL)prefersStatusBarHidden
@@ -241,6 +261,11 @@ static int map_usage(GCKeyCode usage)
 /* ------------------------------------------------------------ the app */
 
 @interface IgnAppDelegate : UIResponder <UIApplicationDelegate>
+@end
+
+/* The one scene: its window holds the game's view. UIKit stops an app
+ * that has no scene since the iOS 27 SDK. */
+@interface IgnSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (strong, nonatomic) UIWindow *window;
 @end
 
@@ -258,17 +283,50 @@ static void *game_thread(void *arg)
 - (BOOL)application:(UIApplication *)application
     didFinishLaunchingWithOptions:(NSDictionary *)options
 {
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryAmbient error:nil];
+    return YES;
+}
+
+- (UISceneConfiguration *)application:(UIApplication *)application
+    configurationForConnectingSceneSession:(UISceneSession *)session
+                                   options:(UISceneConnectionOptions *)options
+{
+    UISceneConfiguration *c = [[UISceneConfiguration alloc] initWithName:@"Default"
+                                                             sessionRole:session.role];
+
+    c.delegateClass = [IgnSceneDelegate class];
+    return c;
+}
+@end
+
+@implementation IgnSceneDelegate
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
+      options:(UISceneConnectionOptions *)options
+{
+    static int started;
     IgnViewController *vc = [[IgnViewController alloc] init];
     pthread_attr_t attr;
     pthread_t thread;
 
-    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryAmbient error:nil];
-    self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    if (started || ![scene isKindOfClass:[UIWindowScene class]]) {
+        return;
+    }
+    started = 1;
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     self.window.rootViewController = vc;
     [self.window makeKeyAndVisible];
-    s_view = vc.view;
+    [vc loadViewIfNeeded];
+    s_view = vc.game;
     s_layer = (CAEAGLLayer *)s_view.layer;
     s_layer.opaque = YES;
+    for (NSNotificationName name in @[ GCControllerDidConnectNotification,
+                                        GCControllerDidDisconnectNotification ]) {
+        [[NSNotificationCenter defaultCenter] addObserverForName:name object:nil queue:nil
+                                                      usingBlock:^(NSNotification *note) {
+            (void)note;
+            s_controllers_changed = 1;
+        }];
+    }
     if (@available(iOS 14.0, *)) {
         [[NSNotificationCenter defaultCenter]
             addObserverForName:GCKeyboardDidConnectNotification object:nil queue:nil
@@ -291,17 +349,16 @@ static void *game_thread(void *arg)
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, 16 * 1024 * 1024);
     pthread_create(&thread, &attr, game_thread, NULL);
-    return YES;
 }
 
-- (void)applicationWillResignActive:(UIApplication *)application
+- (void)sceneWillResignActive:(UIScene *)scene
 {
     /* No GL from the background: the game thread stops at its next
      * frame. */
     s_background = 1;
 }
 
-- (void)applicationDidBecomeActive:(UIApplication *)application
+- (void)sceneDidBecomeActive:(UIScene *)scene
 {
     s_background = 0;
 }
@@ -408,6 +465,7 @@ void plat_present(void)
     touch_draw(s_width, s_height);
     glBindRenderbuffer(GL_RENDERBUFFER, s_color);
     [s_context presentRenderbuffer:GL_RENDERBUFFER];
+    s_presented = 1;
     if (s_layout_changed) {
         make_buffers();
     }
@@ -420,11 +478,19 @@ void plat_request_quit(void)
 
 /* ------------------------------------------------------------ gamepads */
 
+/* The controllers, asked for again only when one comes or goes: the
+ * list is costly to build, and the loop polls many times a frame. */
+static NSArray<GCController *> *s_controllers;
+
 static u32 controller_buttons(void)
 {
     u32 b = 0;
 
-    for (GCController *c in [GCController controllers]) {
+    if (s_controllers_changed) {
+        s_controllers_changed = 0;
+        s_controllers = [GCController controllers];
+    }
+    for (GCController *c in s_controllers) {
         GCExtendedGamepad *g = c.extendedGamepad;
 
         if (g == nil) {
@@ -537,9 +603,16 @@ static int run(int (*frame)(void *), void *user)
             continue;
         }
         g_app_active = 1;
+        s_presented = 0;
         plat_pump_events();
         if (!frame(user)) {
             plat_request_quit();
+        }
+        /* A pass that showed nothing (a race waiting for its next step)
+         * waits a little instead of spinning: the CPU and the GPU share
+         * the phone's power and heat, and a spinning CPU slows the GPU. */
+        if (!s_presented) {
+            usleep(1000);
         }
     }
     plat_audio_close();
