@@ -15,6 +15,11 @@ extern struct sprite *g_sprite_track;
 extern struct sprite *g_sprite_flags[5];
 
 int menu_redraw_page(void);
+/* The port's UNLOCK ALL: what winning the last championship gives, the
+ * four difficulty levels, the eighth track and the eleven cars, kept in
+ * the settings. 1 when all is unlocked already. */
+void menu_unlock_all(void);
+int menu_all_unlocked(void);
 /* The port's: what a tap at (lx, ly), logical, asks of a page whose
  * choices are pictures (the flags), as menu_touch; -1 for other pages. */
 int menu_pages_touch(float lx, float ly, int *count);

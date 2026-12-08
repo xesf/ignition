@@ -39,7 +39,10 @@ enum {
     /* Frame interpolation, in ign_port.cfg: 0 the race draws its 36
      * steps a second only, 1 every frame of the display too
      * (race/view.c). */
-    SET_SMOOTHING = 0x5a4
+    SET_SMOOTHING = 0x5a4,
+    /* GAME OPTIONS' UNLOCK ALL, not saved: 1 once all is unlocked
+     * (0x587 at 3 and 0x58b set, as the last championship won). */
+    SET_UNLOCK_ALL = 0x5a8
 };
 
 /* --effects 2d|3d: 0 or 1 overrides the saved effects setting once the

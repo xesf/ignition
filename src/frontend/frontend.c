@@ -353,6 +353,7 @@ static struct menu_page *page_with(int lang, int offset, int *index)
  *   pipeline (src/soft3d/). EFFECTS is 2D or 3D (SET_EFFECTS). SMOOTHING
  *   draws the race at the display's rate (SET_SMOOTHING). The page goes
  *   up for the rows, so that 320 x 200 holds it.
+ * - GAME OPTIONS gets UNLOCK ALL last, NO or YES (SET_UNLOCK_ALL).
  * - SOUND OPTIONS gets MUSIC VOL. under CD MUSIC, 0 to 10, as SFX
  *   VOLUME, which the original has for the effects alone. */
 static void add_port_options(void)
@@ -361,6 +362,7 @@ static void add_port_options(void)
     static const char *const renderer[3] = { "HARDWARE", "SOFTWARE", "SOFT 3D" };
     static const char *const effects[2] = { "2D", "3D" };
     static const char *const off_on[2] = { "OFF", "ON" };
+    static const char *const no_yes[2] = { "NO", "YES" };
     static const char *const levels[11] = {
         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"
     };
@@ -371,6 +373,8 @@ static void add_port_options(void)
     static struct menu_visual gfx_visuals[MENU_LANGUAGES][8];
     static struct menu_visual effects_visuals[MENU_LANGUAGES][6];
     static struct menu_visual smoothing_visuals[MENU_LANGUAGES][6];
+    static struct menu_item game_items[MENU_LANGUAGES][MAX_ITEMS];
+    static struct menu_visual unlock_visuals[MENU_LANGUAGES][6];
     static struct menu_visual music_visuals[MENU_LANGUAGES][24];
     static int done;
     int lang, k;
@@ -432,6 +436,34 @@ static void add_port_options(void)
                         move_item(&p->items[k], -raise);
                     }
                 }
+            }
+        }
+        p = page_with(lang, SET_DIFFICULTY, &at);
+        if (p != NULL && p->count < MAX_ITEMS) {
+            const struct menu_item *like = NULL;
+            int bottom = -1000;
+
+            for (k = 0; k < p->count; k++) {
+                const struct menu_item *it = &p->items[k];
+
+                if (it->visuals == NULL || it->value == NULL) {
+                    continue;
+                }
+                if (it->max == 1 && like == NULL) {
+                    like = it;
+                }
+                if (it->visuals[0].y > bottom) {
+                    bottom = it->visuals[0].y;
+                }
+            }
+            if (like != NULL) {
+                n.offset = SET_UNLOCK_ALL;
+                n.min = 0;
+                n.max = 1;
+                n.label = "UNLOCK ALL";
+                n.names = no_yes;
+                n.visuals = unlock_visuals[lang];
+                insert_item(p, game_items[lang], p->count, like, &n, bottom + ROW);
             }
         }
         p = page_with(lang, SET_SFX_VOLUME, &at);
@@ -540,6 +572,7 @@ void menu_present(void)
     s32 res = settings_get(SET_RESOLUTION);
 
     static s32 last_renderer = -1, last_music = -1, last_effects = -1, last_smoothing = -1;
+    static s32 last_unlock = -1;
     static int last_hardware = -1;
     s32 renderer;
 
@@ -580,6 +613,16 @@ void menu_present(void)
             port_settings_save();
         }
         last_effects = settings_get(SET_EFFECTS);
+    }
+    /* UNLOCK ALL: YES unlocks and saves at once; NO takes nothing back,
+     * so the item stays at YES. */
+    if (settings_get(SET_UNLOCK_ALL) != last_unlock) {
+        if (settings_get(SET_UNLOCK_ALL) != 0 && !menu_all_unlocked()) {
+            menu_unlock_all();
+            file_write(SETTINGS_FILE, g_settings, SETTINGS_SIZE);
+        }
+        settings_set(SET_UNLOCK_ALL, menu_all_unlocked());
+        last_unlock = settings_get(SET_UNLOCK_ALL);
     }
     if (settings_get(SET_SMOOTHING) != last_smoothing) {
         smoothing_apply();
@@ -669,6 +712,7 @@ struct menu_page *menu_setup(void)
     }
     memcpy(g_settings + 0x1bf, g_settings_block_1bf, sizeof(g_settings_block_1bf));
     settings_load();
+    settings_set(SET_UNLOCK_ALL, menu_all_unlocked());
 
     settings_set(SET_SCREEN_SIZE, 3 - settings_get(0x107));
     if (settings_get(0x587) < settings_get(SET_DIFFICULTY)) {

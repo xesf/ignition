@@ -950,6 +950,27 @@ static void build_car_order(void)
     }
 }
 
+int menu_all_unlocked(void)
+{
+    return settings_get(0x587) >= 3 && settings_get(0x58b) != 0;
+}
+
+/* What results.c saves for the last championship won at the hardest
+ * level, then the pages as SURMULE and SLASKTRATT set them. */
+void menu_unlock_all(void)
+{
+    int lang;
+
+    settings_set(0x587, 3);
+    settings_set(0x58b, 1);
+    for (lang = 0; lang < MENU_LANGUAGES; lang++) {
+        g_frontend_page_rows[lang][PAGE_DIFFICULTY]->items[0].max = 3;
+    }
+    build_car_order();
+    fe_4be58c = 1;
+    fe_4be728 = 1;
+}
+
 /* Return on the language page: the language's tables, the cars, and
  * the intro the first time (0x40998d). */
 static void choose_language(void)
